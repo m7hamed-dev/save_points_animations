@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -273,6 +274,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(statuses, isEmpty);
     expect(refreshes, 0);
+  });
+
+  testWidgets('can be removed without ever being pulled', (tester) async {
+    await tester.pumpWidget(_host(indicator()));
+
+    // A controller created in dispose() throws on Flutter 3.44 only, so watch
+    // for the creation itself.
+    final created = <AnimationController>[];
+    void listener(ObjectEvent event) {
+      if (event is ObjectCreated && event.object is AnimationController) {
+        created.add(event.object as AnimationController);
+      }
+    }
+
+    FlutterMemoryAllocations.instance.addListener(listener);
+    addTearDown(
+      () => FlutterMemoryAllocations.instance.removeListener(listener),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
+    expect(created, isEmpty);
   });
 
   for (final mode in FxRefreshTriggerMode.values) {

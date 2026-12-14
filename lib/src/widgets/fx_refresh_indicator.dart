@@ -400,16 +400,13 @@ class FxRefreshIndicator extends StatefulWidget {
 class FxRefreshIndicatorState extends State<FxRefreshIndicator>
     with TickerProviderStateMixin, FxMotionAware {
   /// The pull, from 0 to 1 (1 = [_kDragSizeFactorLimit] × displacement).
-  late final AnimationController _position = AnimationController(vsync: this);
+  late final AnimationController _position;
 
   /// Repeats while refreshing.
-  late final AnimationController _spin = AnimationController(
-    vsync: this,
-    duration: _kSpinPeriod,
-  );
+  late final AnimationController _spin;
 
   /// Runs once over the finish animation.
-  late final AnimationController _exit = AnimationController(vsync: this);
+  late final AnimationController _exit;
 
   late final Animation<double> _pull = _position.drive(
     Tween<double>(begin: 0, end: _kDragSizeFactorLimit),
@@ -420,6 +417,17 @@ class FxRefreshIndicatorState extends State<FxRefreshIndicator>
   bool? _isIndicatorAtTop;
   double? _dragOffset;
   FxRefreshStyle _style = FxRefreshStyle.ring;
+
+  @override
+  void initState() {
+    super.initState();
+    // Not created lazily: nothing reads them until the first pull, so an
+    // indicator that was never pulled would create them in dispose(), where
+    // looking up the TickerMode throws.
+    _position = AnimationController(vsync: this);
+    _spin = AnimationController(vsync: this, duration: _kSpinPeriod);
+    _exit = AnimationController(vsync: this);
+  }
 
   @override
   void dispose() {
