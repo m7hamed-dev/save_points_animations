@@ -35,15 +35,16 @@ extension _EffectsSection on _HomeScreenState {
 
       const SizedBox(height: 24),
 
-      // 4. Staggered list.
+      // 4. Staggered list. Each tile has its own Material: a tileColor would
+      // be painted on the screen's Material, which does not move with it.
       ...List.generate(
         6,
         (i) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
-          child: ListTile(
-            tileColor: theme.colorScheme.surfaceContainerHighest,
-            shape: RoundedRectangleBorder(borderRadius: .circular(12)),
-            title: Text('Staggered item #$i'),
+          child: Material(
+            color: theme.colorScheme.surfaceContainerHighest,
+            borderRadius: .circular(12),
+            child: ListTile(title: Text('Staggered item #$i')),
           ),
         ),
       ).animateList().fade().slideX(0.2).interval(90.ms).build(),
