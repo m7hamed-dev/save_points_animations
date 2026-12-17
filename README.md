@@ -81,6 +81,7 @@ One controller per chain. Moves, scales and fades are applied as compositing lay
 | 👆 **Triggers & gestures** | `.onTap()` · `.onVisible(once: false)` · `.pressScale()` · `.hoverScale()` |
 | 🌀 **Real physics** | `.spring()` / `.gravity()` / `.friction()` backed by `SpringSimulation` |
 | 🚪 **Page transitions & Hero** | 20+ `FxPageTransition` styles + `context.fxPush(...)` + arc Hero flights |
+| 🎟️ **Interaction motions** | 50 product-ready patterns: swipe-to-reveal, sticker peel, snapping sheet, pendulum, loupe, gift envelope, particle morph… ([catalog](#-widget-catalog)) |
 | 🔤 **Text animations** | `'Typing…'.typewriter()`, `(1240).countUp()`, `'wavy ~'.wavyText()` |
 | ♿ **Accessible** | Reduced-motion aware, semantic roles, haptics on controls |
 | 🎨 **Themed** | `FxTheme` sets defaults for effects and transitions independently |
@@ -216,6 +217,8 @@ title.animate(duration: FxDurations.medium4, delay: 200.ms).fade().moveY(30);
 
 Delays are not inherited: `animate(delay:)` waits before the chain first plays, and `.delay()` offsets only the effect(s) it follows. `FxDurations` holds the Material 3 duration tokens (`short1` … `extraLong4`), to pair with the `FxCurves.emphasized*` easing tokens.
 
+For interaction motion there are three more curves: `FxCurves.glide` (a calm settle for moves), `FxCurves.springBack` (a small overshoot for returns) and `FxCurves.smoothStep` (soft at both ends). `FxMotionSpecs` holds two shared motions: a pulse (`pulseScale` over `pulseDuration`, 0.72 → 1.13 → 1) and a rising entrance (`FxMotionSpecs.rise(progress, child: …)`).
+
 ### State-driven animation
 
 Pass `target` (`0..1`) instead of playing once on mount. The chain renders at that point of its timeline and animates whenever you rebuild it with a new value — no controller, no `StatefulWidget` boilerplate:
@@ -270,7 +273,11 @@ Column(
 );
 ```
 
-Keyed children keep their animation (and state) when the list is reordered.
+Keyed children keep their animation (and state) when the list is reordered. To play the entrance again, for example after a refresh, pass a new value to `.replay(key)`:
+
+```dart
+Column(children: offers.animateList().fade().slideY(0.2).interval(80.ms).replay(_loads).build());
+```
 
 **Triggers — play on an event:**
 
@@ -331,7 +338,7 @@ Image.asset('a.png').heroAnimate('photo');   // same tag on both screens
 <details>
 <summary><b>All page transitions</b></summary>
 
-`fade` · `scale` · `zoom` · `slide` (any `AxisDirection`) · `rotation` · `sharedAxisHorizontal` · `sharedAxisVertical` — plus the modern set: `fadeThrough` (Material 3) · `cupertino` (iOS parallax) · `depth` · `sheet` (modal) · `circularReveal` · `cube3D` · `blur` · `containerTransform` · `glass` · `fadeUpwards` · `flip` · `flipVertical` · `shrink`.
+`fade` · `scale` · `zoom` · `slide` (any `AxisDirection`) · `rotation` · `sharedAxisHorizontal` · `sharedAxisVertical` — plus the modern set: `fadeThrough` (Material 3) · `cupertino` (iOS parallax) · `depth` · `sheet` (modal) · `circularReveal` · `cube3D` · `blur` · `containerTransform` · `glass` · `fadeUpwards` · `flip` · `flipVertical` · `shrink` · `fluid` (the new page slides in from the reading start with rounded corners while the page below recedes; use `FxPageRoute.fluid(builder: …)` so the page below moves with it).
 
 </details>
 
@@ -346,6 +353,18 @@ Image.asset('a.png').heroAnimate('photo');   // same tag on both screens
 'DECODING'.scrambleText();               // scramble-in reveal
 'word by word'.wordsFadeIn();            // staggered word fade
 FxShinyText('PREMIUM');                  // sweeping metallic sheen
+```
+
+`FxWordsText` reveals a sentence word by word. Its layout is reserved up front, so nothing shifts as the words appear, and each word animates whole, which keeps Arabic letters joined. `wordOffset` sets where each word comes from (x points toward the reading start), `wordBlur` how blurred it starts, and `semanticsAsSentence: true` makes screen readers read the sentence once:
+
+```dart
+const FxWordsText(
+  'Save more on every order',
+  interval: Duration(milliseconds: 155),
+  wordOffset: Offset(12, 10),
+  wordBlur: 7,
+  semanticsAsSentence: true,
+);
 ```
 
 ### Global theme
@@ -437,6 +456,7 @@ FxGooeyNavBar(items: navItems, currentIndex: i, onTap: setIndex);
 // navItems are FxNavItem(icon: ..., label: ...)
 
 FxAnimatedTabBar(tabs: labels, selectedIndex: i, onChanged: setTab); // sliding underline
+FxElasticNavBar(items: navItems, currentIndex: i, onTap: setIndex);  // indicator stretches to each tab's real width
 FxCircularMenu(icon: const Icon(Icons.add), children: actions);      // radial fan menu
 FxSpeedDial(icon: const Icon(Icons.add), children: [...]);           // expanding FAB menu
 FxPageIndicator(controller: pageController, count: 4);               // animated worm dots
@@ -501,11 +521,14 @@ FxCarousel(children: cards, onPageChanged: (i) => …); // cover-flow carousel
 FxCarouselDots(count: cards.length, page: page);
 FxExpandable(header: Text('Details'), body: bodyWidget); // animated accordion
 FxDraggableSheet(snapSizes: const [0.3, 0.6, 0.9], child: content);
+FxSnapSheet(body: page, child: details);             // pixel snaps, scrim, page behind recedes
+FxSwipeReveal(actions: rowActions, child: row);      // swipe to show actions, never auto-deletes
 FxTimeline(items: const [Text('Ordered'), Text('Shipped'), Text('Delivered')]);
 FxWizardSteps(steps: const ['Cart', 'Address', 'Pay'], currentStep: step);
 FxStepProgress(count: 4, currentStep: step);
 FxImageCompare(before: Image.asset('a.jpg'), after: Image.asset('b.jpg')); // before/after wipe
 FxScratchCard(child: const Text('You won!'));        // drag to reveal
+FxScratchCard(revealThreshold: 0.46, onRevealed: claim, child: prize); // auto-reveals at 46% scratched
 ```
 
 </details>
@@ -591,6 +614,10 @@ FxRefreshIndicator(
   onRefresh: reload,
   child: listView,
 );
+
+// An elastic pull: the list follows the finger with growing resistance,
+// triggers at 58px, holds at 54px while refreshing, and returns on failure too:
+FxRefreshIndicator(elasticPull: const FxRefreshPull(), onRefresh: reload, child: listView);
 
 // Refresh from code, e.g. from a toolbar button:
 final refresher = GlobalKey<FxRefreshIndicatorState>();
@@ -730,10 +757,10 @@ Fifty interaction patterns built for a coupon / wallet app, each a widget or an 
 FxErrorShake(trigger: _errors, child: codeField);        // 0,7,-6,5,-4,3,-2,0 px
 FxRippleBurst(trigger: _alerts, child: bellButton);      // three rings, one shot
 FxBellSwing(trigger: _notifications, child: bellIcon);   // swings about its hook
-FxSlideToConfirm(threshold: 0.84, onConfirmed: _pay);   // fires once
+FxSlideToConfirm(label: const Text('Slide to pay'), threshold: 0.84, onConfirmed: _pay); // fires once
 
 // Gestures
-FxSwipeReveal(child: couponRow, actions: rowActions);    // stops at 90, rests at 80
+FxSwipeReveal(actions: rowActions, child: couponRow);    // stops at 90, rests at 80
 FxStickerPeel(cover: sticker, child: reward);             // peel a corner to reveal
 FxSnapSheet(body: page, child: details);                  // three snaps, scrim, depth
 FxPendulum(child: hangingTag);                            // grab, throw, real damping
@@ -791,7 +818,7 @@ liveDot.animate().blink().looping();// on/off blink (e.g. a LIVE indicator)
 Motion is opt-out-able and controls are operable without a pointer.
 
 - **Reduced motion.** The engine and *every* looping widget check `MediaQuery.disableAnimations`. Under the OS "reduce motion" setting, one-shot effects jump to their end frame and continuous animations settle to a static frame — reacting to runtime toggles, not just at mount. Set `FxTheme(respectReducedMotion: true)` (the default) to opt in globally, or `FxReducedMotionBehavior` to choose *jump-to-end* vs *disable*.
-- **Keyboard.** `FxAnimatedSlider` and `FxRangeSlider` step with the arrow keys (each range thumb is its own focus stop). Enter / Space activate the toggles, checkboxes, radios, animated buttons (hold the key on `FxHoldButton`), `FxExpandable`'s header, `FxThemeToggle` and `FxScrollToTop`. A focus ring appears only under keyboard focus, and disabled controls are skipped.
+- **Keyboard.** `FxAnimatedSlider` and `FxRangeSlider` step with the arrow keys (each range thumb is its own focus stop). Enter / Space activate the toggles, checkboxes, radios, animated buttons (hold the key on `FxHoldButton`), `FxExpandable`'s header, `FxThemeToggle` and `FxScrollToTop`. Escape closes `FxSwipeReveal`, `FxSharedMorph`, `FxDragDismissHero`, `FxGlassNotification` and collapses `FxSnapSheet`. The arrow keys move `FxPathFollower` between stations, push `FxPendulum`, and step `FxWheelPicker(focusable: true)` (with Home / End). A focus ring appears only under keyboard focus, and disabled controls are skipped.
 - **Semantics.** Interactive widgets expose the right roles and state — buttons, `selected` tabs/nav items, `checked` checkboxes/radios, `slider` values with increase/decrease actions, and live-region announcements for countdowns and progress.
 - **Haptics.** Toggles, sliders, ratings, steppers and confirm actions fire `HapticFeedback` on interaction, and `FxRefreshIndicator` ticks once at its trigger point.
 
@@ -862,6 +889,8 @@ A full demo lives in [`example/`](example/lib/main.dart):
 ```bash
 cd example && flutter run
 ```
+
+Its **Motion gallery** (the animation icon in the home screen's app bar) runs all fifty interaction motions. Each scene has its own play and reset buttons, and you can switch between right-to-left and left-to-right, light and dark, reduced motion and large text.
 
 To measure frame times, run the example's scrolling benchmark in profile mode on a device or desktop (never in debug mode or on a simulator). It prints the UI- and raster-thread times per frame:
 
