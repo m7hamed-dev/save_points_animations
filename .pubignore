@@ -28,6 +28,8 @@ migrate_working_dir/
 # Internal design briefs used while building the package.
 /prompt.md
 /prompt.enhanced.md
+# Arabic motion-design guide for the coupon demo (a spec, not package docs).
+/doc/motion_guide_ar.md
 # CI configuration and local tooling.
 /.github/
 /.claude/
