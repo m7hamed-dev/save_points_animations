@@ -64,7 +64,7 @@ One controller per chain. Moves, scales and fades are applied as compositing lay
 - **Accessible by default.** Honors `MediaQuery.disableAnimations` and settles to a static frame under reduced motion — across the fluent engine *and* every looping widget.
 - **RTL-aware.** `slideFromStart()` / `slideFromEnd()` and `directional:` moves mirror automatically in Arabic, Hebrew and other right-to-left locales.
 - **Modern motion by default.** Effects and transitions ease with Material 3 **emphasized** curves out of the box (`FxCurves.emphasized` / `emphasizedDecelerate` / `emphasizedAccelerate`) — override any time.
-- **Batteries included.** 110+ ready-made animated widgets — nav bars, buttons, charts, loaders, decorative backdrops — on top of the engine.
+- **Batteries included.** 140+ ready-made animated widgets — nav bars, buttons, charts, loaders, decorative backdrops — on top of the engine.
 - **Extensible.** Create your own effect by extending `FxEffect` — no fork needed.
 - **Design-system agnostic.** The package builds only on Flutter's widgets layer (`package:flutter/widgets.dart` and the libraries below it) — nothing from Material or Cupertino — so it works the same alongside `package:material_ui`, `package:cupertino_ui` or your own components.
 
@@ -411,7 +411,7 @@ The chain reads almost the same — `.animate().fade().scale()`, `.then()`, `.an
 
 ## 🧩 Widget Catalog
 
-110+ ready-made widgets. Every continuously-animating one is wrapped in a `RepaintBoundary` and honors reduced motion. Grouped below — expand a section for usage.
+140+ ready-made widgets. Every continuously-animating one is wrapped in a `RepaintBoundary` and honors reduced motion. Grouped below — expand a section for usage.
 
 <details>
 <summary><b>🧭 Navigation & bars</b></summary>
@@ -720,6 +720,47 @@ FxSwitcher(
 );
 ```
 
+<details>
+<summary><b>🎟️ Interaction motions (feedback, gestures, physics)</b></summary>
+
+Fifty interaction patterns built for a coupon / wallet app, each a widget or an option on an existing one. App state (saved, points, balances, the open/closed state) stays in your hands: pass the value and react to `onChanged`. The "operation committed" callback is separate from "animation finished". Every one works right-to-left and honors reduced motion. The example app's **Motion gallery** runs all of them.
+
+```dart
+// Feedback
+FxErrorShake(trigger: _errors, child: codeField);        // 0,7,-6,5,-4,3,-2,0 px
+FxRippleBurst(trigger: _alerts, child: bellButton);      // three rings, one shot
+FxBellSwing(trigger: _notifications, child: bellIcon);   // swings about its hook
+FxSlideToConfirm(threshold: 0.84, onConfirmed: _pay);   // fires once
+
+// Gestures
+FxSwipeReveal(child: couponRow, actions: rowActions);    // stops at 90, rests at 80
+FxStickerPeel(cover: sticker, child: reward);             // peel a corner to reveal
+FxSnapSheet(body: page, child: details);                  // three snaps, scrim, depth
+FxPendulum(child: hangingTag);                            // grab, throw, real damping
+
+// Values the app owns
+FxConnectedVessels(
+  value: _purchases,
+  labels: const ['Purchases', 'Gifts'],
+  onChanged: (v) => setState(() => _purchases = v),       // the sum never changes
+);
+FxStampCard(stamped: _stamps, onStamp: (i) => setState(() => _stamps.add(i)));
+FxCircularThemeReveal(
+  isDark: _dark,
+  onChanged: (v) => setState(() => _dark = v),            // reveal from the tap point
+  builder: (context, dark) => WalletScreen(dark: dark),
+);
+
+// Showpieces
+FxGiftEnvelope(isOpen: _open, card: giftCard, onChanged: (v) => setState(() => _open = v));
+FxParticleMorph(from: '20%', to: 'SAVE20', morphed: _code, onChanged: (v) => setState(() => _code = v));
+FxPathFollower(station: _stage, onStationSelected: (i) => setState(() => _stage = i));
+```
+
+Also new: `FxSmartList`, `FxSharedMorph`, `FxSpringPress`, `FxLayoutMorph`, `FxDragDismissHero`, `FxFlyToTarget`, `FxScrollParallaxHeader`, `FxLiquidMorph`, `FxSkeletonSwitcher`, `FxRotatingBackdrop`, `FxScrollProgressBuilder`, `FxGlassNotification`, `FxElasticNavBar`, `FxReceiptPrinter`, `FxLoupe`, and the motion tokens `FxCurves.glide` / `springBack` / `smoothStep` and `FxMotionSpecs`. Several existing widgets also gained optional parameters, for example `FxPageRoute.fluid`, `FxSwitcherEffect.riseBlur`, `FxRefreshIndicator(elasticPull:)`, `FxScratchCard(revealThreshold:)` and `FxWheelPicker(maxGlideItems:)`. Their defaults are unchanged.
+
+</details>
+
 ## 🎬 Built-in Effects
 
 **Transform / visual:** `fade` · `fadeOut` · `moveX/Y/move` · `slideX/Y` · `scale` · `rotate` · `skew` · `flipX/Y` · `blur` · `tint`
@@ -796,7 +837,7 @@ Triggers, gesture animations, presets, physics/springs, page transitions, Hero, 
 - [x] Fluent effect engine, timelines & staggered lists
 - [x] Triggers, gestures & presets
 - [x] Physics/springs, page transitions & Hero
-- [x] 110+ ready-made widgets
+- [x] 140+ ready-made widgets
 - [x] Reduced-motion & semantics across the library
 - [x] RTL-aware directional effects
 - [x] State-driven (`target`) animation and paint-time rendering

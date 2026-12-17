@@ -31,6 +31,7 @@ class FxListBuilder {
     this._duration,
     this._delay = Duration.zero,
     this._curve,
+    this._replayKey,
   });
 
   final List<Widget> _children;
@@ -39,6 +40,7 @@ class FxListBuilder {
   final Duration? _duration;
   final Duration _delay;
   final Curve? _curve;
+  final Object? _replayKey;
 
   FxListBuilder _copy({
     List<FxEffect>? effects,
@@ -46,6 +48,7 @@ class FxListBuilder {
     Duration? duration,
     Duration? delay,
     Curve? curve,
+    Object? replayKey,
   }) => FxListBuilder._(
     _children,
     effects ?? _effects,
@@ -53,6 +56,7 @@ class FxListBuilder {
     duration: duration ?? _duration,
     delay: delay ?? _delay,
     curve: curve ?? _curve,
+    replayKey: replayKey ?? _replayKey,
   );
 
   FxListBuilder _add(FxEffect e) => _copy(effects: <FxEffect>[..._effects, e]);
@@ -96,6 +100,17 @@ class FxListBuilder {
   /// Wait [value] before the first item starts (the stagger follows).
   FxListBuilder delay(Duration value) => _copy(delay: value);
 
+  /// Replays the whole stagger from the start each time [key] changes.
+  ///
+  /// Every item restarts in the next frame from its first frame, and the
+  /// stagger runs again from 0 — a running sequence is dropped, not
+  /// continued. The items, their order and their count are unchanged.
+  ///
+  /// ```dart
+  /// cards.animateList().fade().interval(145.ms).replay(_replays).build();
+  /// ```
+  FxListBuilder replay(Object key) => _copy(replayKey: key);
+
   /// Materialize the staggered children (drop-in for `children:`).
   List<Widget> build() => <Widget>[
     for (var i = 0; i < _children.length; i++) _buildItem(i),
@@ -104,8 +119,13 @@ class FxListBuilder {
   Widget _buildItem(int index) {
     final child = _children[index];
     final key = child.key;
+    final replay = _replayKey;
     var builder = FxBuilder(
-      key: key == null ? null : _FxListItemKey(key),
+      key: replay != null
+          ? _FxReplayItemKey((replay, key ?? index))
+          : key == null
+          ? null
+          : _FxListItemKey(key),
       duration: _duration,
       delay: _delay + _interval * index,
       curve: _curve,
@@ -124,4 +144,10 @@ class FxListBuilder {
 /// on the child.
 class _FxListItemKey extends ValueKey<Key> {
   const _FxListItemKey(super.value);
+}
+
+/// Keys a staggered item by the replay key and its child's key (or index),
+/// so a new replay key remounts — and so restarts — every item.
+class _FxReplayItemKey extends ValueKey<(Object, Object)> {
+  const _FxReplayItemKey(super.value);
 }

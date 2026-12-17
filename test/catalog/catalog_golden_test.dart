@@ -137,6 +137,59 @@ void _goldenWith(
   );
 }
 
+/// Builds [build] at step 0, then moves it to step 1 and captures the change
+/// [run] into its animation — for widgets that only animate when an input
+/// (`trigger`, `open`, `index` …) changes.
+Future<void> _captureStep(
+  WidgetTester tester, {
+  required String file,
+  required Widget Function(int step) build,
+  Size size = _kStage,
+  Color background = kCatalogLight,
+  Duration run = _kRun,
+}) async {
+  final step = ValueNotifier<int>(0);
+  addTearDown(step.dispose);
+  await _capture(
+    tester,
+    file: file,
+    size: size,
+    background: background,
+    run: run,
+    child: ValueListenableBuilder<int>(
+      valueListenable: step,
+      builder: (context, value, _) => build(value),
+    ),
+    prepare: () async {
+      step.value = 1;
+      await tester.pump();
+    },
+  );
+}
+
+/// Registers a [_captureStep] golden for [name].
+void _goldenStep(
+  String category,
+  String name,
+  Widget Function(int step) build, {
+  Size size = _kStage,
+  Color background = kCatalogLight,
+  Duration run = _kRun,
+}) {
+  _goldenWith(
+    category,
+    name,
+    (tester, file) => _captureStep(
+      tester,
+      file: file,
+      build: build,
+      size: size,
+      background: background,
+      run: run,
+    ),
+  );
+}
+
 const _blue = Color(0xFF448AFF);
 const _purple = Color(0xFF6A11CB);
 const _pink = Color(0xFFEC008C);
@@ -1131,6 +1184,646 @@ void main() {
     );
   });
 
+  // The motion-guide widgets (doc/motion_index_ar.md). Most only move when an
+  // input changes, so they are caught mid-change through [_goldenStep];
+  // physics-driven ones are captured at rest.
+  group('motion', () {
+    const c = 'motion';
+    const white = TextStyle(color: Color(0xFFFFFFFF));
+    Widget card([Color color = _purple, String label = 'Card']) =>
+        catalogSwatch(
+          color,
+          width: 160,
+          height: 90,
+          child: Text(label, style: white),
+        );
+    Widget row(Color color, String label) => catalogSwatch(
+      color,
+      width: 200,
+      height: 32,
+      radius: 8,
+      child: Text(label, style: white),
+    );
+    Widget stripes() => Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final color in _palette) Expanded(child: ColoredBox(color: color)),
+      ],
+    );
+
+    // Near the first, widest swing.
+    _goldenStep(
+      c,
+      'FxBellSwing',
+      (s) => FxBellSwing(
+        trigger: s,
+        child: catalogSwatch(_amber, width: 56, height: 56),
+      ),
+      run: const Duration(milliseconds: 100),
+    );
+    _goldenWith(c, 'FxCircularThemeReveal', (tester, file) async {
+      final dark = ValueNotifier<bool>(false);
+      addTearDown(dark.dispose);
+      await _capture(
+        tester,
+        file: file,
+        // A third of the way through the 845ms reveal.
+        run: const Duration(milliseconds: 250),
+        child: SizedBox.expand(
+          child: ValueListenableBuilder<bool>(
+            valueListenable: dark,
+            builder: (context, isDark, _) => FxCircularThemeReveal(
+              isDark: isDark,
+              onChanged: (v) => dark.value = v,
+              builder: (context, night) => ColoredBox(
+                color: night ? kCatalogDark : const Color(0xFFFFF4D6),
+                child: Center(
+                  child: Text(
+                    night ? 'Night' : 'Day',
+                    style: TextStyle(
+                      fontSize: 24,
+                      color: night
+                          ? const Color(0xFFFFFFFF)
+                          : const Color(0xFF222222),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        prepare: () async {
+          await tester.tapAt(
+            tester.getTopLeft(find.byType(FxCircularThemeReveal)) +
+                const Offset(40, 40),
+          );
+          await tester.pump();
+        },
+      );
+    });
+    // Mid-transfer: 100 points flowing into the first vessel.
+    _goldenStep(
+      c,
+      'FxConnectedVessels',
+      (s) => SizedBox(
+        width: 220,
+        child: FxConnectedVessels(
+          value: s == 0 ? 300 : 400,
+          labels: const ['Gifts', 'Points'],
+          onChanged: (_) {},
+          height: 120,
+        ),
+      ),
+      size: const Size(240, 200),
+      run: const Duration(milliseconds: 600),
+    );
+    _goldenWith(c, 'FxDragDismissHero', (tester, file) async {
+      final origin = GlobalKey();
+      await _captureStep(
+        tester,
+        file: file,
+        // Part-way through growing out of the source card.
+        run: const Duration(milliseconds: 150),
+        build: (s) => Stack(
+          fit: StackFit.expand,
+          children: [
+            Align(
+              alignment: const Alignment(-0.6, -0.4),
+              child: catalogSwatch(
+                _teal,
+                key: origin,
+                width: 64,
+                height: 64,
+                radius: 20,
+              ),
+            ),
+            Positioned.fill(
+              child: FxDragDismissHero(
+                open: s == 1,
+                originKey: origin,
+                child: const ColoredBox(
+                  color: _teal,
+                  child: Center(child: Text('Details', style: white)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    });
+    // The highlight stretching from the first tab to the third.
+    _goldenStep(
+      c,
+      'FxElasticNavBar',
+      (s) => FxElasticNavBar(
+        items: catalogNavItems(),
+        currentIndex: s == 0 ? 0 : 2,
+        onTap: (_) {},
+      ),
+      size: _kWideStage,
+      background: const Color(0xFFE8EEF8),
+      run: const Duration(milliseconds: 200),
+    );
+    // On the first, widest nudge to the right.
+    _goldenStep(
+      c,
+      'FxErrorShake',
+      (s) => FxErrorShake(
+        trigger: s,
+        child: catalogSwatch(
+          _pink,
+          width: 160,
+          height: 44,
+          child: const Text('Wrong code', style: white),
+        ),
+      ),
+      run: const Duration(milliseconds: 100),
+    );
+    _goldenWith(c, 'FxFlyToTarget', (tester, file) async {
+      final fly = GlobalKey<FxFlyToTargetState>();
+      final from = GlobalKey();
+      final to = GlobalKey();
+      await _capture(
+        tester,
+        file: file,
+        // Mid-arc (the flight takes 720ms).
+        run: const Duration(milliseconds: 200),
+        child: SizedBox.expand(
+          child: Overlay(
+            initialEntries: [
+              OverlayEntry(
+                builder: (context) => FxFlyToTarget(
+                  key: fly,
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        left: 24,
+                        bottom: 24,
+                        child: catalogSwatch(
+                          _pink,
+                          key: from,
+                          width: 40,
+                          height: 40,
+                          radius: 20,
+                        ),
+                      ),
+                      Positioned(
+                        right: 24,
+                        top: 24,
+                        child: catalogSwatch(
+                          _blue,
+                          key: to,
+                          width: 48,
+                          height: 48,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        prepare: () async {
+          unawaited(
+            fly.currentState!.fly(
+              from: from,
+              to: to,
+              child: catalogSwatch(_pink, radius: 20),
+            ),
+          );
+          await tester.pump();
+        },
+      );
+    });
+    _golden(
+      c,
+      'FxGiftEnvelope',
+      () =>
+          const FxGiftEnvelope(isOpen: true, width: 160, card: Text('GIFT50')),
+      size: const Size(240, 260),
+    );
+    _golden(
+      c,
+      'FxGlassNotification',
+      () => SizedBox.expand(
+        child: FxGlassNotification(
+          notification: const Text('Saved with SAVE20', key: ValueKey('n1')),
+          child: stripes(),
+        ),
+      ),
+    );
+    // Half-way from a list to a grid. The items are FxLayoutMorphItems, so
+    // this golden covers them too.
+    _covered.add('FxLayoutMorphItem');
+    _goldenStep(c, 'FxLayoutMorph', (s) {
+      final items = [
+        for (var i = 0; i < _palette.length; i++)
+          FxLayoutMorphItem(
+            id: i,
+            borderRadius: BorderRadius.circular(8),
+            child: catalogSwatch(
+              _palette[i],
+              width: s == 0 ? 200 : 96,
+              height: s == 0 ? 28 : 56,
+              radius: 8,
+            ),
+          ),
+      ];
+      return FxLayoutMorph(
+        layoutKey: s,
+        child: SizedBox(
+          width: 208,
+          child: s == 0
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6,
+                  children: items,
+                )
+              : Wrap(spacing: 8, runSpacing: 8, children: items),
+        ),
+      );
+    }, run: const Duration(milliseconds: 250));
+    // Stretched wide, half-way to the next outline.
+    _goldenStep(
+      c,
+      'FxLiquidMorph',
+      (s) => FxLiquidMorph(
+        index: s,
+        palettes: const [
+          [_pink, _amber],
+          [_blue, _teal],
+        ],
+        childBuilder: (context, i) =>
+            Text(const ['HELLO10', 'SAVE20'][i], style: white),
+      ),
+      size: const Size(240, 240),
+      run: const Duration(milliseconds: 450),
+    );
+    _goldenWith(c, 'FxLoupe', (tester, file) async {
+      final targets = [GlobalKey(), GlobalKey(), GlobalKey()];
+      await _capture(
+        tester,
+        file: file,
+        child: SizedBox(
+          width: 220,
+          height: 120,
+          child: FxLoupe(
+            targets: targets,
+            selected: 1,
+            child: Container(
+              width: 220,
+              height: 120,
+              color: const Color(0xFFF1F3F8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  for (var i = 0; i < targets.length; i++)
+                    Text(
+                      const ['A10', 'B20', 'C30'][i],
+                      key: targets[i],
+                      style: const TextStyle(fontSize: 20),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+    // At rest the texts are drawn as plain glyphs until they are sampled,
+    // which never completes under the fake clock.
+    _golden(
+      c,
+      'FxParticleMorph',
+      () => const FxParticleMorph(
+        from: '20%',
+        to: 'SAVE20',
+        morphed: false,
+        style: TextStyle(fontSize: 48, fontWeight: FontWeight.w900),
+      ),
+      background: kCatalogDark,
+    );
+    // Travelling from the first station towards the third.
+    _goldenStep(
+      c,
+      'FxPathFollower',
+      (s) => SizedBox(
+        width: 220,
+        height: 140,
+        child: FxPathFollower(station: s == 0 ? 0 : 2),
+      ),
+      run: const Duration(milliseconds: 800),
+    );
+    // Physics-driven, so captured hanging at rest.
+    _golden(
+      c,
+      'FxPendulum',
+      () => FxPendulum(child: card(_teal, 'WEEK40')),
+      size: const Size(240, 220),
+    );
+    _goldenWith(c, 'FxReceiptPrinter', (tester, file) async {
+      final printer = FxReceiptPrinterController();
+      await _capture(
+        tester,
+        file: file,
+        size: const Size(240, 240),
+        // Fully printed (printing takes 1450ms).
+        run: const Duration(milliseconds: 1600),
+        child: FxReceiptPrinter(
+          controller: printer,
+          receipt: const Padding(
+            padding: EdgeInsets.all(12),
+            child: Text('Total 200\nSAVE20'),
+          ),
+        ),
+        prepare: () async {
+          printer.printReceipt();
+          await tester.pump();
+        },
+      );
+    });
+    _goldenStep(
+      c,
+      'FxRippleBurst',
+      (s) => FxRippleBurst(
+        trigger: s,
+        child: catalogSwatch(_blue, width: 40, height: 40, radius: 20),
+      ),
+      run: const Duration(milliseconds: 500),
+    );
+    // Mid-turn, near the peak scale.
+    _goldenStep(
+      c,
+      'FxRotatingBackdrop',
+      (s) => SizedBox(
+        width: 200,
+        height: 120,
+        child: FxRotatingBackdrop(
+          trigger: s,
+          background: stripes(),
+          child: const Center(
+            child: Text(
+              '30% off',
+              style: TextStyle(fontSize: 22, color: Color(0xFFFFFFFF)),
+            ),
+          ),
+        ),
+      ),
+      run: const Duration(milliseconds: 1100),
+    );
+    _goldenWith(c, 'FxScrollParallaxHeader', (tester, file) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await _capture(
+        tester,
+        file: file,
+        size: const Size(240, 200),
+        child: ListView(
+          controller: controller,
+          children: [
+            FxScrollParallaxHeader(
+              controller: controller,
+              height: 140,
+              clampAt: 120,
+              fadeUntil: 100,
+              layers: [
+                const FxScrollLayer(
+                  ratio: 0,
+                  child: ColoredBox(color: Color(0xFFDDE6F5)),
+                ),
+                FxScrollLayer(
+                  ratio: 0.75,
+                  child: Align(
+                    alignment: const Alignment(0.6, -0.5),
+                    child: catalogSwatch(
+                      _amber,
+                      width: 36,
+                      height: 36,
+                      radius: 18,
+                    ),
+                  ),
+                ),
+                FxScrollLayer(
+                  ratio: 0.2,
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: catalogSwatch(_teal, height: 40, radius: 0),
+                  ),
+                ),
+                const FxScrollLayer(
+                  ratio: 0.5,
+                  fade: true,
+                  decorative: false,
+                  child: Center(
+                    child: Text('Offers', style: TextStyle(fontSize: 22)),
+                  ),
+                ),
+              ],
+            ),
+            for (var i = 0; i < 8; i++)
+              SizedBox(height: 40, child: Center(child: Text('Row $i'))),
+          ],
+        ),
+        prepare: () async {
+          controller.jumpTo(50);
+          await tester.pump();
+        },
+      );
+    });
+    _goldenWith(c, 'FxScrollProgressBuilder', (tester, file) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await _capture(
+        tester,
+        file: file,
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                controller: controller,
+                children: [
+                  for (var i = 0; i < 30; i++)
+                    SizedBox(height: 40, child: Text('Row $i')),
+                ],
+              ),
+            ),
+            // Built after the list so the controller already has a client.
+            FxScrollProgressBuilder(
+              controller: controller,
+              builder: (context, p) => Container(
+                height: 28,
+                alignment: Alignment.center,
+                color: Color.lerp(_teal, _purple, p),
+                child: Text('${(p * 100).round()}%', style: white),
+              ),
+            ),
+          ],
+        ),
+        prepare: () async {
+          controller.jumpTo(controller.position.maxScrollExtent / 2);
+          await tester.pump();
+        },
+      );
+    });
+    // Half-way from the resting card to the full area.
+    _goldenStep(
+      c,
+      'FxSharedMorph',
+      (s) => SizedBox.expand(
+        child: FxSharedMorph(
+          expanded: s == 1,
+          onExpandedChanged: (_) {},
+          builder: (context, t) =>
+              const Text('20% off', style: TextStyle(fontSize: 18)),
+          details: const Text('Save 50 with SAVE20'),
+        ),
+      ),
+      background: const Color(0xFFE8EEF8),
+      run: const Duration(milliseconds: 150),
+    );
+    // Loading ends at once; once the skeletons' 300ms minimum is up the rows
+    // reveal one after another — caught part-way through.
+    _goldenStep(
+      c,
+      'FxSkeletonSwitcher',
+      (s) => SizedBox(
+        width: 200,
+        child: FxSkeletonSwitcher(
+          loading: s == 0,
+          itemCount: 3,
+          spacing: 8,
+          itemBuilder: (context, i) => row(_palette[i], 'Offer ${i + 1}'),
+          skeletonBuilder: (context, i) =>
+              const FxSkeleton(width: 200, height: 32),
+        ),
+      ),
+      run: const Duration(milliseconds: 600),
+    );
+    // One item leaving and one arriving at the same time.
+    _goldenStep(
+      c,
+      'FxSmartList',
+      (s) => SizedBox(
+        width: 200,
+        child: FxSmartList<int>(
+          items: s == 0 ? const [0, 1, 2] : const [0, 2, 3],
+          idOf: (i) => i,
+          spacing: 8,
+          itemBuilder: (context, i, _) => row(_palette[i], 'Coupon $i'),
+        ),
+      ),
+      size: const Size(240, 200),
+      run: const Duration(milliseconds: 150),
+    );
+    _golden(
+      c,
+      'FxSnapSheet',
+      () => SizedBox.expand(
+        child: FxSnapSheet(
+          height: 150,
+          snapOffsets: const [110, 50, 0],
+          initialSnap: 1,
+          body: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              spacing: 8,
+              children: [
+                for (var i = 0; i < 3; i++) row(_palette[i], 'Item $i'),
+              ],
+            ),
+          ),
+          child: const Center(child: Text('Details')),
+        ),
+      ),
+      size: const Size(240, 200),
+      background: const Color(0xFFE8EEF8),
+    );
+    _goldenWith(c, 'FxSpringPress', (tester, file) async {
+      TestGesture? press;
+      await _capture(
+        tester,
+        file: file,
+        child: FxSpringPress(
+          onPressed: _noop,
+          child: catalogSwatch(
+            _purple,
+            width: 120,
+            height: 44,
+            child: const Text('Press', style: white),
+          ),
+        ),
+        // Held down: sunk and shrunk (the press takes 120ms).
+        run: const Duration(milliseconds: 200),
+        prepare: () async {
+          press = await tester.startGesture(
+            tester.getCenter(find.byType(FxSpringPress)),
+          );
+        },
+        cleanup: () async => press?.up(),
+      );
+    });
+    _golden(
+      c,
+      'FxStampCard',
+      () =>
+          FxStampCard(stamped: const {0, 2, 3}, onStamp: (_) {}, slotSize: 44),
+    );
+    _goldenWith(c, 'FxStickerPeel', (tester, file) async {
+      final peel = FxStickerPeelController();
+      await _capture(
+        tester,
+        file: file,
+        // Part-way through peeling back from the top-right corner.
+        run: const Duration(milliseconds: 200),
+        child: SizedBox(
+          width: 200,
+          height: 110,
+          child: FxStickerPeel(
+            controller: peel,
+            cover: catalogSwatch(_amber, child: const Text('Peel me')),
+            child: catalogSwatch(
+              _teal,
+              child: const Text('PICK30', style: white),
+            ),
+          ),
+        ),
+        prepare: () async {
+          peel.reveal();
+          await tester.pump();
+        },
+      );
+    });
+    _goldenWith(c, 'FxSwipeReveal', (tester, file) async {
+      final controller = FxSwipeRevealController();
+      addTearDown(controller.dispose);
+      await _capture(
+        tester,
+        file: file,
+        child: SizedBox(
+          width: 220,
+          height: 56,
+          child: FxSwipeReveal(
+            controller: controller,
+            actions: catalogSwatch(
+              _pink,
+              width: 80,
+              child: const Text('Delete', style: white),
+            ),
+            child: catalogSwatch(
+              _blue,
+              child: const Text('Coupon SAVE20', style: white),
+            ),
+          ),
+        ),
+        prepare: () async {
+          controller.open();
+          await tester.pump();
+        },
+      );
+    });
+  });
+
   test('catalog covers every exported widget', () {
     // Exported names that are not widgets (data classes, controllers, enums,
     // typedefs, extensions, states and inherited defaults with no look of
@@ -1138,21 +1831,38 @@ void main() {
     const notWidgets = {
       'FxBadgeExtension',
       'FxButtonState',
+      'FxCircularMenuController',
       'FxConfettiController',
       'FxEntranceBuilder',
       'FxFlipCardController',
+      'FxFlyToTargetState',
       'FxGlowStyle',
+      'FxLiquidMorphChildBuilder',
       'FxNavItem',
       'FxParallaxLayer',
+      'FxPendulumController',
+      'FxPressKeyframe',
       'FxRange',
+      'FxReceiptPrinterController',
       'FxRefreshIndicatorState',
       'FxRefreshLabels',
+      'FxRefreshPull',
       'FxRefreshStatus',
       'FxRefreshStyle',
       'FxRefreshTheme',
       'FxRefreshTriggerMode',
+      'FxScratchCardController',
+      'FxScrollLayer',
+      'FxScrollProgressWidgetBuilder',
+      'FxSkeletonErrorBuilder',
       'FxSlideToConfirmController',
+      'FxSmartListItemBuilder',
+      'FxSnapSheetController',
       'FxSpinWheelController',
+      'FxStampCardState',
+      'FxStickerPeelController',
+      'FxSwipeCardsController',
+      'FxSwipeRevealController',
       'FxSwitcherEffect',
       'FxToastSide',
       'FxVisibility',

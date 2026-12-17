@@ -1,4 +1,6 @@
 import 'package:flutter/widgets.dart';
+import 'package:save_points_animations/src/core/fx_curves.dart';
+import 'package:save_points_animations/src/core/fx_motion.dart';
 import 'package:save_points_animations/src/physics/fx_physics.dart';
 import 'package:save_points_animations/src/themes/fx_theme.dart';
 import 'package:save_points_animations/src/transitions/fx_page_transition.dart';
@@ -35,6 +37,31 @@ class FxPageRoute<T> extends PageRouteBuilder<T> {
          reverseTransitionDuration: reverseDuration ?? duration,
        );
 
+  /// A route with the [FxPageTransition.fluid] transition at its reference
+  /// timing: 545 ms, eased with [FxCurves.glide], the same both ways.
+  ///
+  /// ```dart
+  /// Navigator.of(context).push(FxPageRoute.fluid(builder: (_) => WalletPage()));
+  /// ```
+  FxPageRoute.fluid({
+    required WidgetBuilder builder,
+    Duration duration = const Duration(milliseconds: 545),
+    Duration? reverseDuration,
+    Curve curve = FxCurves.glide,
+    RouteSettings? settings,
+    bool maintainState = true,
+    bool fullscreenDialog = false,
+  }) : this(
+         builder: builder,
+         transition: FxPageTransition.fluid,
+         curve: curve,
+         duration: duration,
+         reverseDuration: reverseDuration,
+         settings: settings,
+         maintainState: maintainState,
+         fullscreenDialog: fullscreenDialog,
+       );
+
   final FxPageTransition transition;
   final AxisDirection slideFrom;
 
@@ -47,6 +74,31 @@ class FxPageRoute<T> extends PageRouteBuilder<T> {
   /// Easing for this transition. When null, resolves from
   /// `FxTheme.of(context).transitionCurve`.
   final Curve? curve;
+
+  /// For [FxPageTransition.fluid], the page below recedes in step with this
+  /// one even when its own route uses another transition.
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition {
+    if (transition != FxPageTransition.fluid) return null;
+    return _fluidBelow;
+  }
+
+  Widget? _fluidBelow(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    bool allowSnapshotting,
+    Widget? child,
+  ) {
+    if (child == null || fxReduceMotion(context)) return child;
+    final rtl = Directionality.maybeOf(context) == TextDirection.rtl;
+    return fxFluidOutgoing(
+      curve: curve ?? FxTheme.of(context).transitionCurve,
+      secondaryAnimation: secondaryAnimation,
+      forward: rtl ? -1 : 1,
+      child: child,
+    );
+  }
 
   @override
   Widget buildTransitions(
@@ -62,6 +114,8 @@ class FxPageRoute<T> extends PageRouteBuilder<T> {
       originRect: originRect,
       curve: curve ?? FxTheme.of(context).transitionCurve,
       textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
+      reduceMotion:
+          transition == FxPageTransition.fluid && fxReduceMotion(context),
       animation: animation,
       secondaryAnimation: secondaryAnimation,
       child: child,

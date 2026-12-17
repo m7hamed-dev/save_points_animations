@@ -163,28 +163,32 @@ Duration fxRefreshExitDuration(FxRefreshStyle style) => switch (style) {
   FxRefreshStyle.textTypewriter => const Duration(milliseconds: 1000),
 };
 
+/// How tall [style]'s floating indicator is (0 for the line along the
+/// edge).
+double fxRefreshExtent(FxRefreshStyle style) => switch (style) {
+  FxRefreshStyle.ring => _RingIndicator.size,
+  FxRefreshStyle.capsule => _CapsuleIndicator.height,
+  FxRefreshStyle.liquid => _LiquidIndicator.radius * 2,
+  FxRefreshStyle.dots => _DotsIndicator.size.height,
+  FxRefreshStyle.line => 0.0,
+  FxRefreshStyle.morph => _MorphIndicator.size,
+  FxRefreshStyle.spokes => _SpokesIndicator.size,
+  FxRefreshStyle.bars => _BarsIndicator.size,
+  FxRefreshStyle.infinity => _InfinityIndicator.size.height,
+  FxRefreshStyle.flip => _FlipIndicator.size,
+  FxRefreshStyle.textFill ||
+  FxRefreshStyle.textWave ||
+  FxRefreshStyle.textShimmer ||
+  FxRefreshStyle.textNeon ||
+  FxRefreshStyle.textFlip ||
+  FxRefreshStyle.textScramble ||
+  FxRefreshStyle.textOutline ||
+  FxRefreshStyle.textTypewriter => _WordIndicator.maxHeight,
+};
+
 /// The height of the strip below the top edge that [style] draws in.
 double fxRefreshAreaHeight(FxRefreshStyle style, double displacement) {
-  final extent = switch (style) {
-    FxRefreshStyle.ring => _RingIndicator.size,
-    FxRefreshStyle.capsule => _CapsuleIndicator.height,
-    FxRefreshStyle.liquid => _LiquidIndicator.radius * 2,
-    FxRefreshStyle.dots => _DotsIndicator.size.height,
-    FxRefreshStyle.line => 0.0,
-    FxRefreshStyle.morph => _MorphIndicator.size,
-    FxRefreshStyle.spokes => _SpokesIndicator.size,
-    FxRefreshStyle.bars => _BarsIndicator.size,
-    FxRefreshStyle.infinity => _InfinityIndicator.size.height,
-    FxRefreshStyle.flip => _FlipIndicator.size,
-    FxRefreshStyle.textFill ||
-    FxRefreshStyle.textWave ||
-    FxRefreshStyle.textShimmer ||
-    FxRefreshStyle.textNeon ||
-    FxRefreshStyle.textFlip ||
-    FxRefreshStyle.textScramble ||
-    FxRefreshStyle.textOutline ||
-    FxRefreshStyle.textTypewriter => _WordIndicator.maxHeight,
-  };
+  final extent = fxRefreshExtent(style);
   if (style == FxRefreshStyle.line) return _LinePainter.area;
   // Overpulled position plus room for the shadow or the liquid's burst.
   return (displacement + extent) * 1.5 + 40;

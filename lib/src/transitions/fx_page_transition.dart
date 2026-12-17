@@ -66,4 +66,14 @@ enum FxPageTransition {
 
   /// Pull-in: the incoming page eases in from slightly enlarged while fading.
   shrink,
+
+  /// Fluid push: the incoming page slides in from the trailing edge (103 %
+  /// of its width away, so not even its shadow shows before it starts) with
+  /// corners easing from 54 to 20 px and squaring off once it lands; the
+  /// page below slides 38 % toward the leading edge, scales to 0.85 and
+  /// fades to 0.15, finishing a little earlier (520 of 545 ms) and ignoring
+  /// touches while it moves. Mirrors in right-to-left text (the new page
+  /// enters from the left). Under reduced motion it is a light cross-fade.
+  /// `FxPageRoute.fluid` applies the reference timing.
+  fluid,
 }

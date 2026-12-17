@@ -24,6 +24,8 @@
 - `animateList()` staggers items by delaying each item's start instead of
   adding the offset to every effect's own delay, so an `FxTheme` delay is no
   longer overridden.
+- New enum values `FxPageTransition.fluid` and `FxSwitcherEffect.riseBlur`:
+  an exhaustive `switch` over either enum needs a case for them.
 
 ### Added
 - Chain-wide timing: `.animate(duration:, delay:, curve:)`. `delay` waits once
@@ -93,6 +95,42 @@
 - A migration guide from `flutter_animate`
   ([doc/migrating_from_flutter_animate.md](doc/migrating_from_flutter_animate.md))
   and an interactive playground in the example app.
+- **50 coupon-app motions** from the motion guide (see
+  `doc/motion_index_ar.md` in the repository for the number → component →
+  example → test index). All are reduced-motion aware, RTL-first, and keep
+  app state (saved, points, balances) controlled from outside.
+  - New widgets: `FxSmartList`, `FxSharedMorph`, `FxSpringPress`,
+    `FxLayoutMorph`, `FxDragDismissHero`, `FxErrorShake`, `FxBellSwing`,
+    `FxFlyToTarget`, `FxRippleBurst`, `FxSwipeReveal`,
+    `FxScrollParallaxHeader`, `FxLiquidMorph`, `FxSkeletonSwitcher`,
+    `FxRotatingBackdrop`, `FxScrollProgressBuilder`, `FxGlassNotification`,
+    `FxStickerPeel`, `FxSnapSheet`, `FxElasticNavBar`, `FxPendulum`,
+    `FxReceiptPrinter`, `FxConnectedVessels`, `FxLoupe`, `FxPathFollower`,
+    `FxStampCard`, `FxCircularThemeReveal`, `FxGiftEnvelope` and
+    `FxParticleMorph`.
+  - New optional parameters on existing widgets; every default keeps the old
+    behavior: `FxProgressButton` (collapsed circle, retry, error shake,
+    success pulse), `FxOdometer` (`digitStagger`, `directionFromTotal`),
+    `FxSwitcher` (`riseBlur`, `reverseDuration`), `FxListBuilder.replay()`,
+    `FxPageRoute.fluid`, `FxHeartButton` (burst count, distances, pop),
+    `FxAnimatedCheck` (`delay`, `trigger`), `FxMorphIcon`,
+    `FxAnimatedToggle` (`thumbStretch`), `FxBadge` (`popScale`,
+    `hideDuration`), `FxMagneticButton` (ratio, caps, touch follow),
+    `FxTiltGlareCard` (separate X/Y angles in degrees, `followTouch`),
+    `FxSkeleton` (`shimmerDuration`, `directional`), `FxWordsText` (word
+    offset and blur; letters stay joined), `FxExpandable` (`fadeDuration`,
+    `bodyBuilder`, controlled `expanded`), `FxSlideToConfirm` (`threshold`,
+    durations, `hintOnTap`, semantic confirm action), `FxSwipeCards`
+    (controller, deck mode), `FxDraggableSheet` (`flingVelocity`),
+    `FxScratchCard` (`revealThreshold`, `onRevealed`, controller),
+    `FxRefreshIndicator` (`elasticPull`), `FxFlipCard` (`draggable`),
+    `FxHoldButton` (`pressedScale`, `releaseDuration`, `enabled`),
+    `FxCircularMenu` (controller, stagger, close timing) and `FxWheelPicker`
+    (inertial glide, cylinder radius, keyboard).
+  - Motion tokens: `FxCurves.glide`, `FxCurves.springBack`,
+    `FxCurves.smoothStep`, and `FxMotionSpecs` (pulse and rise).
+  - Example: a "Motion gallery (50)" screen with every scene, replay and
+    reset, and RTL/LTR, dark, reduced-motion and large-text switches.
 
 ### Performance
 - Chains made only of paint-only effects (fade, move, slide, scale, rotate,
@@ -113,6 +151,17 @@
   wheel on every frame.
 
 ### Changed
+- Under the system reduce-motion setting, `FxHeartButton`, `FxBadge`,
+  `FxAnimatedToggle` and `FxMorphIcon` change state at once instead of
+  popping, bursting or stretching.
+- `FxSlideToConfirm` starts its thumb on the right and slides left under
+  `TextDirection.rtl`.
+- `FxScratchCard` no longer joins separate strokes into one path.
+- `FxHoldButton` cancels a hold when the app leaves the foreground.
+- `FxCircularMenu`'s center button is focusable and reports whether it is
+  expanded; closed items take no taps, focus or screen-reader attention.
+- `FxSwipeCards` hides the cards behind the front one from screen readers.
+- `FxTiltGlareCard` ignores pointer events that arrive after it is removed.
 - Tests and the example app import `package:material_ui/material_ui.dart`
   instead of `package:flutter/material.dart`, which is deprecated since
   Flutter 3.47. The package itself never depended on Material or Cupertino —

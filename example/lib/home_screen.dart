@@ -3,6 +3,7 @@ import 'package:save_points_animations/save_points_animations.dart';
 
 import 'package:save_points_animations_example/detail_screen.dart';
 import 'package:save_points_animations_example/glow_screen.dart';
+import 'package:save_points_animations_example/motion/motion_gallery_screen.dart';
 import 'package:save_points_animations_example/playground_screen.dart';
 import 'package:save_points_animations_example/refresh_screen.dart';
 import 'package:save_points_animations_example/widgets/demo_chip.dart';
@@ -82,6 +83,11 @@ class _HomeScreenState extends State<HomeScreen> {
           'Save Points Animations V 1.0',
         ).animate().fade().slideY(-0.5).duration(400.ms),
         actions: [
+          IconButton(
+            tooltip: 'Motion gallery (50)',
+            icon: const Icon(Icons.animation),
+            onPressed: () => context.fxPush<void>(const MotionGalleryScreen()),
+          ),
           IconButton(
             tooltip: 'Pull to refresh',
             icon: const Icon(Icons.swipe_down),

@@ -15,6 +15,8 @@ class FxSkeletonText extends StatelessWidget {
     this.lastLineFraction = 0.6,
     this.baseColor = const Color(0xFFE6E6E6),
     this.highlightColor = const Color(0xFFF4F4F4),
+    this.shimmerDuration,
+    this.directional = false,
   });
 
   final int lines;
@@ -23,6 +25,13 @@ class FxSkeletonText extends StatelessWidget {
   final double lastLineFraction;
   final Color baseColor;
   final Color highlightColor;
+
+  /// The length of one shimmer sweep (see [FxSkeleton.shimmerDuration]).
+  final Duration? shimmerDuration;
+
+  /// Whether the sweep follows the reading direction (see
+  /// [FxSkeleton.directional]).
+  final bool directional;
 
   @override
   Widget build(BuildContext context) {
@@ -52,5 +61,7 @@ class FxSkeletonText extends StatelessWidget {
     borderRadius: lineHeight / 2,
     baseColor: baseColor,
     highlightColor: highlightColor,
+    shimmerDuration: shimmerDuration,
+    directional: directional,
   );
 }

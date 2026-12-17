@@ -30,6 +30,7 @@ migrate_working_dir/
 /prompt.enhanced.md
 # Arabic motion-design guide for the coupon demo (a spec, not package docs).
 /doc/motion_guide_ar.md
+/doc/motion_index_ar.md
 # CI configuration and local tooling.
 /.github/
 /.claude/

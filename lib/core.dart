@@ -20,6 +20,7 @@ export 'src/controllers/fx_controller.dart' show FxController;
 export 'src/core/fx_curves.dart';
 export 'src/core/fx_durations.dart';
 export 'src/core/fx_motion.dart' show FxMotionAware, fxReduceMotion;
+export 'src/core/fx_motion_specs.dart' show FxMotionSpecs;
 export 'src/debug/fx_debug.dart' show FxDebug, FxDebugRegistry;
 export 'src/effects/attention_effects.dart';
 export 'src/effects/color_effects.dart';

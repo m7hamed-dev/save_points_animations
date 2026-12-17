@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
+import 'package:save_points_animations/src/core/fx_curves.dart';
 import 'package:save_points_animations/src/transitions/fx_page_transition.dart';
 
 Offset _slideBegin(AxisDirection from) {
@@ -26,6 +27,9 @@ Offset _slideBegin(AxisDirection from) {
 /// comes in from the left and the old one leaves to the right. Pass
 /// `Directionality.of(context)`; `FxPageRoute` does. [slideFrom] stays a
 /// physical edge in every locale.
+///
+/// [reduceMotion] (pass `fxReduceMotion(context)`; `FxPageRoute` does) turns
+/// [FxPageTransition.fluid] into a light cross-fade. Other styles ignore it.
 Widget buildFxTransition({
   required FxPageTransition transition,
   required AxisDirection slideFrom,
@@ -36,6 +40,7 @@ Widget buildFxTransition({
   Alignment revealAlignment = Alignment.center,
   Rect? originRect,
   TextDirection textDirection = TextDirection.ltr,
+  bool reduceMotion = false,
 }) {
   // +1 when "forward" is to the left (LTR), -1 when it is to the right.
   final forward = textDirection == TextDirection.rtl ? -1.0 : 1.0;
@@ -163,7 +168,98 @@ Widget buildFxTransition({
 
     case FxPageTransition.shrink:
       return _shrink(curve, animation, child);
+
+    case FxPageTransition.fluid:
+      return _fluid(
+        curve,
+        animation,
+        secondaryAnimation,
+        child,
+        forward: forward,
+        reduceMotion: reduceMotion,
+      );
   }
+}
+
+/// The page below finishes its move at 520 of the incoming page's 545 ms.
+const double _fluidOutgoingEnd = 520 / 545;
+
+Widget _fluid(
+  Curve curve,
+  Animation<double> animation,
+  Animation<double> secondaryAnimation,
+  Widget child, {
+  required double forward,
+  required bool reduceMotion,
+}) {
+  if (reduceMotion) {
+    return FadeTransition(
+      opacity: animation.drive(CurveTween(curve: FxCurves.smoothStep)),
+      child: child,
+    );
+  }
+  // Incoming: the widget structure stays the same at rest and in flight, so
+  // the page's state is never rebuilt.
+  final incoming = AnimatedBuilder(
+    animation: animation,
+    child: child,
+    builder: (context, child) {
+      final v = animation.value;
+      final t = curve.transform(v);
+      final moving = v > 0 && v < 1;
+      final radius = moving ? ui.lerpDouble(54, 20, t)! : 0.0;
+      return FractionalTranslation(
+        translation: Offset(forward * 1.03 * (1 - t), 0),
+        child: ClipRRect(
+          clipBehavior: moving ? Clip.antiAlias : Clip.none,
+          borderRadius: BorderRadius.circular(radius),
+          child: child,
+        ),
+      );
+    },
+  );
+
+  return fxFluidOutgoing(
+    curve: curve,
+    secondaryAnimation: secondaryAnimation,
+    forward: forward,
+    child: incoming,
+  );
+}
+
+/// The page-below half of [FxPageTransition.fluid]: while a newer page
+/// covers it, [child] slides 38 % toward the leading edge, scales to 0.85 and
+/// fades to 0.15 (done at 520 of 545 ms), and ignores touches while moving.
+///
+/// Internal: `FxPageRoute` also hands it to the route below as its
+/// delegated transition, so that page recedes whatever its own route is.
+Widget fxFluidOutgoing({
+  required Curve curve,
+  required Animation<double> secondaryAnimation,
+  required double forward,
+  required Widget child,
+}) {
+  final outCurve = Interval(0, _fluidOutgoingEnd, curve: curve);
+  return AnimatedBuilder(
+    animation: secondaryAnimation,
+    child: child,
+    builder: (context, child) {
+      final s = outCurve.transform(secondaryAnimation.value);
+      final moving =
+          secondaryAnimation.status == AnimationStatus.forward ||
+          secondaryAnimation.status == AnimationStatus.reverse;
+      return IgnorePointer(
+        ignoring: moving,
+        child: FractionalTranslation(
+          translation: Offset(-forward * 0.38 * s, 0),
+          child: Transform.scale(
+            scale: 1 - 0.15 * s,
+            child: Opacity(opacity: 1 - 0.85 * s, child: child),
+          ),
+        ),
+      );
+    },
+  );
 }
 
 Widget _fadeUpwards(Curve curve, Animation<double> animation, Widget child) {

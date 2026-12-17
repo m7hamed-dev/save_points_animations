@@ -21,6 +21,7 @@ class FxDraggableSheet extends StatefulWidget {
     this.handleColor = const Color(0xFFD0D0D0),
     this.borderRadius = 24,
     this.onSnapChanged,
+    this.flingVelocity = 600,
   });
 
   final Widget child;
@@ -30,6 +31,14 @@ class FxDraggableSheet extends StatefulWidget {
   final Color handleColor;
   final double borderRadius;
   final ValueChanged<int>? onSnapChanged;
+
+  /// Release speed, in logical pixels per second, above which the sheet
+  /// carries on one snap further in the direction of the flick (default 600).
+  ///
+  /// ```dart
+  /// FxDraggableSheet(flingVelocity: 450, child: content);
+  /// ```
+  final double flingVelocity;
 
   @override
   State<FxDraggableSheet> createState() => _FxDraggableSheetState();
@@ -62,8 +71,7 @@ class _FxDraggableSheetState extends State<FxDraggableSheet> {
     // A fast flick should carry the sheet one snap further in its direction
     // rather than settling on the geometrically nearest point. Upward drag is a
     // negative dy velocity and should grow the sheet.
-    const flingThreshold = 600.0;
-    if (velocity.abs() > flingThreshold) {
+    if (velocity.abs() > widget.flingVelocity) {
       final sorted = [...widget.snapSizes]..sort();
       final idx = sorted.indexOf(nearest);
       if (velocity < 0 && idx < sorted.length - 1) {

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:save_points_animations/src/core/fx_curves.dart';
 import 'package:save_points_animations/src/core/fx_motion.dart';
 import 'package:save_points_animations/src/widgets/fx_refresh_styles.dart';
 
@@ -196,6 +197,139 @@ class FxRefreshLabels {
   int get hashCode => Object.hash(pull, release, refreshing, done);
 }
 
+/// Makes an [FxRefreshIndicator] move its list down with the finger along a
+/// rubber band, hold it open while refreshing, and bring it back after a
+/// short pause — see [FxRefreshIndicator.elasticPull].
+///
+/// A drag of `d` logical pixels past the top shows the list
+/// [offsetFor]`(d)` = [maxOffset] × (1 − e^(−d / [resistance])) lower: it
+/// never quite reaches [maxOffset]. Letting go with the list at least
+/// [triggerOffset] down refreshes; anything less returns without a request.
+///
+/// ```dart
+/// FxRefreshIndicator(
+///   elasticPull: const FxRefreshPull(),
+///   onRefresh: reload,
+///   child: ListView(
+///     physics: const AlwaysScrollableScrollPhysics(
+///       parent: ClampingScrollPhysics(),
+///     ),
+///     children: tiles,
+///   ),
+/// );
+/// ```
+@immutable
+class FxRefreshPull {
+  /// Creates the pull's geometry and timing; the defaults suit most lists.
+  const FxRefreshPull({
+    this.maxOffset = 85,
+    this.resistance = 72,
+    this.triggerOffset = 58,
+    this.holdOffset = 54,
+    this.snapDuration = const Duration(milliseconds: 200),
+    this.cancelDuration = const Duration(milliseconds: 390),
+    this.returnDelay = const Duration(milliseconds: 270),
+    this.returnDuration = const Duration(milliseconds: 390),
+  }) : assert(maxOffset > 0),
+       assert(resistance > 0),
+       assert(triggerOffset > 0 && triggerOffset < maxOffset),
+       assert(holdOffset >= 0);
+
+  /// The offset the list approaches, but never reaches, however far it is
+  /// pulled (default 85).
+  ///
+  /// ```dart
+  /// const FxRefreshPull(maxOffset: 100);
+  /// ```
+  final double maxOffset;
+
+  /// The drag distance over which the pull gives up about 63% of
+  /// [maxOffset]: larger feels looser (default 72).
+  ///
+  /// ```dart
+  /// const FxRefreshPull(resistance: 90);
+  /// ```
+  final double resistance;
+
+  /// How far down the list must be when let go to refresh (default 58).
+  ///
+  /// ```dart
+  /// const FxRefreshPull(triggerOffset: 64);
+  /// ```
+  final double triggerOffset;
+
+  /// Where the list waits while refreshing (default 54).
+  ///
+  /// ```dart
+  /// const FxRefreshPull(holdOffset: 60);
+  /// ```
+  final double holdOffset;
+
+  /// How long the list takes to reach [holdOffset] after a release past the
+  /// trigger (default 200ms).
+  ///
+  /// ```dart
+  /// const FxRefreshPull(snapDuration: Duration(milliseconds: 150));
+  /// ```
+  final Duration snapDuration;
+
+  /// How long the list takes to go back after a release short of the
+  /// trigger, or after a failed refresh (default 390ms).
+  ///
+  /// ```dart
+  /// const FxRefreshPull(cancelDuration: Duration(milliseconds: 300));
+  /// ```
+  final Duration cancelDuration;
+
+  /// How long the list stays at [holdOffset] after a successful refresh,
+  /// for example while new items rise in (default 270ms).
+  ///
+  /// ```dart
+  /// const FxRefreshPull(returnDelay: Duration(milliseconds: 600));
+  /// ```
+  final Duration returnDelay;
+
+  /// How long the list takes to go back after [returnDelay] (default
+  /// 390ms).
+  ///
+  /// ```dart
+  /// const FxRefreshPull(returnDuration: Duration(milliseconds: 300));
+  /// ```
+  final Duration returnDuration;
+
+  /// How far down the list shows for a drag of [drag] logical pixels.
+  ///
+  /// ```dart
+  /// const FxRefreshPull().offsetFor(72); // ≈ 53.7
+  /// ```
+  double offsetFor(double drag) =>
+      drag <= 0 ? 0 : maxOffset * (1 - math.exp(-drag / resistance));
+
+  @override
+  bool operator ==(Object other) =>
+      other is FxRefreshPull &&
+      other.maxOffset == maxOffset &&
+      other.resistance == resistance &&
+      other.triggerOffset == triggerOffset &&
+      other.holdOffset == holdOffset &&
+      other.snapDuration == snapDuration &&
+      other.cancelDuration == cancelDuration &&
+      other.returnDelay == returnDelay &&
+      other.returnDuration == returnDuration;
+
+  @override
+  int get hashCode => Object.hash(
+    maxOffset,
+    resistance,
+    triggerOffset,
+    holdOffset,
+    snapDuration,
+    cancelDuration,
+    returnDelay,
+    returnDuration,
+  );
+}
+
 /// App-wide defaults for every [FxRefreshIndicator] below it: the style, the
 /// colors, the capsule texts and the word of the text styles. An argument on
 /// the indicator itself wins.
@@ -317,6 +451,7 @@ class FxRefreshIndicator extends StatefulWidget {
     this.semanticsLabel,
     this.semanticsValue,
     this.enableFeedback = true,
+    this.elasticPull,
   });
 
   /// Called when the user pulls far enough and lets go. The indicator keeps
@@ -391,6 +526,28 @@ class FxRefreshIndicator extends StatefulWidget {
   /// Whether reaching the trigger point plays a light haptic tick.
   final bool enableFeedback;
 
+  /// When set, the [child] itself moves down with the finger along the
+  /// pull's rubber band, waits at [FxRefreshPull.holdOffset] while
+  /// refreshing, and returns after [FxRefreshPull.returnDelay] — or at once
+  /// if [onRefresh]'s future fails, without the finish animation. In this
+  /// mode a failure is that signal and is not reported as an uncaught
+  /// error: show your own message in [onRefresh] and rethrow. The indicator sits
+  /// in the gap above the list, and [displacement] is not used. A release
+  /// short of [FxRefreshPull.triggerOffset] never calls [onRefresh].
+  ///
+  /// Give the [child] clamping scroll physics, so it does not also bounce.
+  /// Null (the default) leaves the [child] in place, like Material's
+  /// `RefreshIndicator`.
+  ///
+  /// ```dart
+  /// FxRefreshIndicator(
+  ///   elasticPull: const FxRefreshPull(),
+  ///   onRefresh: reload,
+  ///   child: list,
+  /// );
+  /// ```
+  final FxRefreshPull? elasticPull;
+
   @override
   State<FxRefreshIndicator> createState() => FxRefreshIndicatorState();
 }
@@ -429,8 +586,12 @@ class FxRefreshIndicatorState extends State<FxRefreshIndicator>
     _exit = AnimationController(vsync: this);
   }
 
+  /// Holds the list after an elastic refresh before it returns.
+  Timer? _returnTimer;
+
   @override
   void dispose() {
+    _returnTimer?.cancel();
     _position.dispose();
     _spin.dispose();
     _exit.dispose();
@@ -524,7 +685,8 @@ class FxRefreshIndicatorState extends State<FxRefreshIndicator>
     OverscrollIndicatorNotification notification,
   ) {
     if (notification.depth != 0 || !notification.leading) return false;
-    if (_status == FxRefreshStatus.drag) {
+    if (_status == FxRefreshStatus.drag ||
+        (widget.elasticPull != null && _status == FxRefreshStatus.armed)) {
       // No overscroll glow under the indicator.
       notification.disallowIndicator();
       return true;
@@ -542,12 +704,28 @@ class FxRefreshIndicatorState extends State<FxRefreshIndicator>
         return false;
     }
     _dragOffset = 0;
+    _returnTimer?.cancel();
     _exit.value = 0;
     _position.value = 0;
     return true;
   }
 
   void _checkDragOffset(double containerExtent) {
+    final elastic = widget.elasticPull;
+    if (elastic != null) {
+      final shown = elastic.offsetFor(_dragOffset!);
+      _position.value = (shown / elastic.triggerOffset / _kDragSizeFactorLimit)
+          .clamp(0.0, 1.0);
+      final armed = shown >= elastic.triggerOffset;
+      if (_status == FxRefreshStatus.drag && armed) {
+        if (widget.enableFeedback) HapticFeedback.lightImpact();
+        setState(() => _setStatus(FxRefreshStatus.armed));
+      } else if (_status == FxRefreshStatus.armed && !armed) {
+        // Pushed back under the trigger: letting go now must not refresh.
+        setState(() => _setStatus(FxRefreshStatus.drag));
+      }
+      return;
+    }
     var newValue =
         _dragOffset! / (containerExtent * _kDragContainerExtentPercentage);
     if (_status == FxRefreshStatus.armed) {
@@ -569,6 +747,11 @@ class FxRefreshIndicatorState extends State<FxRefreshIndicator>
     setState(() => _setStatus(newStatus));
     _spin.stop();
     final quick = reduceMotion;
+    final elastic = widget.elasticPull;
+    if (elastic != null) {
+      await _dismissElastic(elastic, newStatus, quick);
+      return;
+    }
     switch (newStatus) {
       case FxRefreshStatus.done:
         await _exit.animateTo(
@@ -594,6 +777,42 @@ class FxRefreshIndicatorState extends State<FxRefreshIndicator>
     }
   }
 
+  /// The elastic version of [_dismiss]: after a success the finish plays
+  /// while the list waits, then the list returns; otherwise it returns now.
+  Future<void> _dismissElastic(
+    FxRefreshPull elastic,
+    FxRefreshStatus newStatus,
+    bool quick,
+  ) async {
+    Future<void> exit = Future<void>.value();
+    if (newStatus == FxRefreshStatus.done) {
+      exit = _exit.animateTo(
+        1,
+        duration: quick ? Duration.zero : fxRefreshExitDuration(_style),
+      );
+      final wait = Completer<void>();
+      _returnTimer?.cancel();
+      _returnTimer = Timer(elastic.returnDelay, wait.complete);
+      await wait.future;
+      if (!mounted || _status != newStatus) return;
+    }
+    await _position.animateTo(
+      0,
+      duration: quick
+          ? Duration.zero
+          : newStatus == FxRefreshStatus.done
+          ? elastic.returnDuration
+          : elastic.cancelDuration,
+      curve: FxCurves.glide,
+    );
+    await exit;
+    if (mounted && _status == newStatus) {
+      _dragOffset = null;
+      _isIndicatorAtTop = null;
+      setState(() => _setStatus(null));
+    }
+  }
+
   void _show() {
     final completer = Completer<void>();
     _pendingRefreshFuture = completer.future;
@@ -601,11 +820,18 @@ class FxRefreshIndicatorState extends State<FxRefreshIndicator>
     // starts over instead of jumping to its end.
     _exit.value = 0;
     setState(() => _setStatus(FxRefreshStatus.snap));
+    final elastic = widget.elasticPull;
     _position
         .animateTo(
-          1.0 / _kDragSizeFactorLimit,
-          duration: reduceMotion ? Duration.zero : _kSnapDuration,
-          curve: Curves.easeOutCubic,
+          elastic == null
+              ? 1.0 / _kDragSizeFactorLimit
+              : elastic.holdOffset /
+                    elastic.triggerOffset /
+                    _kDragSizeFactorLimit,
+          duration: reduceMotion
+              ? Duration.zero
+              : elastic?.snapDuration ?? _kSnapDuration,
+          curve: elastic == null ? Curves.easeOutCubic : FxCurves.glide,
         )
         .then<void>((_) {
           if (!mounted || _status != FxRefreshStatus.snap) return;
@@ -618,6 +844,24 @@ class FxRefreshIndicatorState extends State<FxRefreshIndicator>
             // A callback that throws before returning a future still ends
             // the refresh, like one whose future fails.
             refresh = Future<void>.error(error, stack);
+          }
+          if (widget.elasticPull != null) {
+            // A failed future is the signal to return without the finish;
+            // it is handled here, not reported as an uncaught error.
+            void settle(bool failed) {
+              if (!completer.isCompleted) completer.complete();
+              if (mounted && _status == FxRefreshStatus.refresh) {
+                _dismiss(
+                  failed ? FxRefreshStatus.canceled : FxRefreshStatus.done,
+                );
+              }
+            }
+
+            refresh.then<void>(
+              (_) => settle(false),
+              onError: (Object _) => settle(true),
+            );
+            return;
           }
           refresh.whenComplete(() {
             // show()'s future completes even if the indicator is gone.
@@ -649,13 +893,28 @@ class FxRefreshIndicatorState extends State<FxRefreshIndicator>
     final theme = FxRefreshTheme.maybeOf(context);
     _style = widget.style ?? theme?.style ?? FxRefreshStyle.ring;
 
-    final child = NotificationListener<ScrollNotification>(
+    final elastic = widget.elasticPull;
+    Widget child = NotificationListener<ScrollNotification>(
       onNotification: _handleScrollNotification,
       child: NotificationListener<OverscrollIndicatorNotification>(
         onNotification: _handleIndicatorNotification,
         child: widget.child,
       ),
     );
+    if (elastic != null) {
+      final inner = child;
+      child = AnimatedBuilder(
+        animation: _position,
+        child: inner,
+        builder: (context, child) => Transform.translate(
+          offset: Offset(
+            0,
+            _status == null ? 0 : _pull.value * elastic.triggerOffset,
+          ),
+          child: child,
+        ),
+      );
+    }
     final status = _status;
     return Stack(
       children: [
@@ -665,7 +924,7 @@ class FxRefreshIndicatorState extends State<FxRefreshIndicator>
             top: widget.edgeOffset,
             left: 0,
             right: 0,
-            height: fxRefreshAreaHeight(_style, widget.displacement),
+            height: fxRefreshAreaHeight(_style, _displacement),
             child: IgnorePointer(
               child: ClipRect(
                 child: RepaintBoundary(
@@ -717,12 +976,20 @@ class FxRefreshIndicatorState extends State<FxRefreshIndicator>
       foreground: foreground,
       dark: dark,
       rtl: Directionality.maybeOf(context) == TextDirection.rtl,
-      displacement: widget.displacement,
+      displacement: _displacement,
       labels: widget.labels ?? theme?.labels ?? const FxRefreshLabels(),
       text: widget.text ?? theme?.text ?? 'Refresh',
       textStyle: widget.textStyle ?? theme?.textStyle,
       reduceMotion: reduceMotion,
     );
+  }
+
+  /// Where the indicator rests: [FxRefreshIndicator.displacement], or with
+  /// an elastic pull, centered in the gap above the list at the trigger.
+  double get _displacement {
+    final elastic = widget.elasticPull;
+    if (elastic == null) return widget.displacement;
+    return math.max(0, (elastic.triggerOffset - fxRefreshExtent(_style)) / 2);
   }
 
   /// Whichever of white and near-black contrasts more with [accent].

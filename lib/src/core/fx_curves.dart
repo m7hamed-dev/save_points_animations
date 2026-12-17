@@ -46,4 +46,25 @@ abstract final class FxCurves {
 
   /// Standard decelerate — a clean, overshoot-free "ease-out".
   static const Curve standardDecelerate = Cubic(0.0, 0.0, 0.0, 1.0);
+
+  // --- Motion-guide tokens ---------------------------------------------------
+
+  /// A long, gentle glide with no overshoot — for ordinary moves and
+  /// entrances (`Cubic(0.22, 0.77, 0.22, 1)`).
+  static const Curve glide = Cubic(0.22, 0.77, 0.22, 1);
+
+  /// Overshoots its end, then settles — for a springy return to rest
+  /// (`Cubic(0.22, 1.46, 0.29, 1)`).
+  static const Curve springBack = Cubic(0.22, 1.46, 0.29, 1);
+
+  /// Smoothstep, `t²(3 − 2t)`: eases in and out with zero slope at both
+  /// ends — for soft settles.
+  static const Curve smoothStep = _SmoothStep();
+}
+
+class _SmoothStep extends Curve {
+  const _SmoothStep();
+
+  @override
+  double transformInternal(double t) => t * t * (3 - 2 * t);
 }

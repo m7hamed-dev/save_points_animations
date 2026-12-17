@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:save_points_animations/src/core/fx_motion.dart';
+import 'package:save_points_animations/src/effects/transform_effects.dart';
 import 'package:save_points_animations/src/effects/visual_effects.dart';
 import 'package:save_points_animations/src/extensions/fx_widget_extensions.dart';
 
@@ -285,31 +286,119 @@ class _FxScrambleTextState extends State<FxScrambleText>
 }
 
 /// Fades in text one word at a time.
+///
+/// ```dart
+/// const FxWordsText('Every coupon brings you closer');
+/// ```
+///
+/// The text is split on spaces and every word is laid out in place from the
+/// first frame, so the full sentence's space is reserved and nothing shifts
+/// while it reveals. Words are never split further, so joined scripts such
+/// as Arabic keep their letters connected.
+///
+/// For a richer word-by-word reveal, give each word a [wordOffset] it travels
+/// from, a [wordBlur] it sharpens from, its own [wordDuration] and [curve],
+/// and let a screen reader read the whole sentence once with
+/// [semanticsAsSentence]:
+///
+/// ```dart
+/// FxWordsText(
+///   'كل كوبون يقرّبك من هديتك القادمة',
+///   interval: const Duration(milliseconds: 155),
+///   wordDuration: const Duration(milliseconds: 520),
+///   curve: FxCurves.glide,
+///   wordOffset: const Offset(12, 10),
+///   wordBlur: 7,
+///   semanticsAsSentence: true,
+/// );
+/// ```
+///
+/// To replay, rebuild it with a new key. Under reduced motion the words
+/// appear without moving.
 class FxWordsText extends StatelessWidget {
+  /// Creates a word-by-word reveal of [text].
+  ///
+  /// ```dart
+  /// const FxWordsText('Hello there', interval: Duration(milliseconds: 90));
+  /// ```
   const FxWordsText(
     this.text, {
     super.key,
     this.style,
     this.interval = const Duration(milliseconds: 120),
+    this.wordDuration,
+    this.curve,
+    this.wordOffset = Offset.zero,
+    this.wordBlur = 0,
+    this.semanticsAsSentence = false,
   });
 
+  /// The sentence to reveal.
   final String text;
+
+  /// The style of every word.
   final TextStyle? style;
+
+  /// The delay between the starts of consecutive words.
   final Duration interval;
+
+  /// How long each word takes to appear. `null` uses the theme's default
+  /// animation duration.
+  final Duration? wordDuration;
+
+  /// The easing of each word. `null` uses the theme's default curve.
+  final Curve? curve;
+
+  /// Where each word starts relative to its place: `dx` toward the reading
+  /// start (so from the right in right-to-left text, from the left in
+  /// left-to-right text), `dy` downward. [Offset.zero] (the default) keeps
+  /// words in place.
+  final Offset wordOffset;
+
+  /// The blur sigma each word starts from (sharpening to 0). `0` (the
+  /// default) adds no blur.
+  final double wordBlur;
+
+  /// Whether a screen reader reads [text] once, as one sentence, instead of
+  /// word by word.
+  final bool semanticsAsSentence;
 
   @override
   Widget build(BuildContext context) {
     final words = text.split(' ');
-    return Wrap(
+    Widget word(int i) {
+      final delay = interval * i;
+      var chain = Text(words[i], style: style)
+          .animate(duration: wordDuration, curve: curve)
+          .addEffect(FadeEffect(delay: delay));
+      if (wordBlur > 0) {
+        chain = chain.addEffect(BlurEffect(begin: wordBlur, delay: delay));
+      }
+      if (wordOffset != Offset.zero) {
+        chain = chain.addEffect(
+          MoveEffect(
+            // MoveEffect's directional X points toward the trailing edge;
+            // the reading start is the opposite side.
+            beginX: -wordOffset.dx,
+            beginY: wordOffset.dy,
+            directional: true,
+            delay: delay,
+          ),
+        );
+      }
+      return chain;
+    }
+
+    final wrap = Wrap(
       spacing: 6,
       runSpacing: 2,
-      children: [
-        for (var i = 0; i < words.length; i++)
-          Text(
-            words[i],
-            style: style,
-          ).animate().addEffect(FadeEffect(delay: interval * i)),
-      ],
+      children: [for (var i = 0; i < words.length; i++) word(i)],
+    );
+    if (!semanticsAsSentence) return wrap;
+    return Semantics(
+      container: true,
+      label: text,
+      child: ExcludeSemantics(child: wrap),
     );
   }
 }
