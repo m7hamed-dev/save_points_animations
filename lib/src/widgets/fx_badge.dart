@@ -63,6 +63,20 @@ class _FxBadgeState extends State<FxBadge> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final a = widget.alignment;
+    // A zero component (e.g. topCenter) centers the badge on that axis.
+    final centerX = a.x == 0;
+    final centerY = a.y == 0;
+    final badge = Semantics(
+      label: '${widget.count} items',
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) => Transform.scale(
+          scale: 1 + math.sin(_controller.value * math.pi) * 0.35,
+          child: child,
+        ),
+        child: _badge(),
+      ),
+    );
     return RepaintBoundary(
       child: Stack(
         clipBehavior: Clip.none,
@@ -70,21 +84,11 @@ class _FxBadgeState extends State<FxBadge> with SingleTickerProviderStateMixin {
           widget.child,
           if (_visible)
             Positioned(
-              top: a.y < 0 ? -6 : null,
-              bottom: a.y > 0 ? -6 : null,
-              left: a.x < 0 ? -6 : null,
-              right: a.x > 0 ? -6 : null,
-              child: Semantics(
-                label: '${widget.count} items',
-                child: AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, child) => Transform.scale(
-                    scale: 1 + math.sin(_controller.value * math.pi) * 0.35,
-                    child: child,
-                  ),
-                  child: _badge(),
-                ),
-              ),
+              top: a.y < 0 ? -6 : (centerY ? 0 : null),
+              bottom: a.y > 0 ? -6 : (centerY ? 0 : null),
+              left: a.x < 0 ? -6 : (centerX ? 0 : null),
+              right: a.x > 0 ? -6 : (centerX ? 0 : null),
+              child: centerX || centerY ? Center(child: badge) : badge,
             ),
         ],
       ),

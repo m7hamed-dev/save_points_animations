@@ -47,6 +47,9 @@ class _FxMorphIconState extends State<FxMorphIcon>
   @override
   void didUpdateWidget(covariant FxMorphIcon oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.duration != widget.duration) {
+      _controller.duration = widget.duration;
+    }
     if (oldWidget.isOpen != widget.isOpen) {
       widget.isOpen ? _controller.forward() : _controller.reverse();
     }

@@ -89,6 +89,7 @@ class _FxSlideToConfirmState extends State<FxSlideToConfirm>
   void _update(DragUpdateDetails d) {
     if (_confirmed || !widget.enabled) return;
     _controller.stop();
+    _unfollow();
     setState(() => _x = (_x + (d.primaryDelta ?? 0)).clamp(0.0, _max));
   }
 
@@ -108,16 +109,33 @@ class _FxSlideToConfirmState extends State<FxSlideToConfirm>
     }
   }
 
+  /// The listener moving [_x] for the animation in flight, if any. An
+  /// interrupted animation never completes, so it is removed explicitly.
+  VoidCallback? _follow;
+
+  void _unfollow() {
+    final follow = _follow;
+    if (follow == null) return;
+    _controller.removeListener(follow);
+    _follow = null;
+  }
+
   void _animateTo(double target, {VoidCallback? onDone}) {
-    final anim = Tween<double>(
-      begin: _x,
-      end: target,
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
+    _unfollow();
+    // A chained CurveTween (unlike a CurvedAnimation) registers nothing on
+    // the controller that would need disposing.
+    final anim = _controller.drive(
+      Tween<double>(
+        begin: _x,
+        end: target,
+      ).chain(CurveTween(curve: Curves.easeOut)),
+    );
     void listener() => setState(() => _x = anim.value);
-    anim.addListener(listener);
+    _follow = listener;
+    _controller.addListener(listener);
     unawaited(
       _controller.forward(from: 0).whenComplete(() {
-        anim.removeListener(listener);
+        if (_follow == listener) _unfollow();
         onDone?.call();
       }),
     );
@@ -141,7 +159,14 @@ class _FxSlideToConfirmState extends State<FxSlideToConfirm>
           builder: (context, constraints) {
             final thumb = widget.height - 8;
             _max = constraints.maxWidth - thumb - 8;
-            final progress = _max <= 0 ? 0.0 : (_x / _max).clamp(0.0, 1.0);
+            // Re-fit the thumb when the track is resized: a confirmed thumb
+            // stays at the (new) end, a dragged one within the track.
+            final x = _max <= 0
+                ? 0.0
+                : _confirmed
+                ? _max
+                : _x.clamp(0.0, _max);
+            final progress = _max <= 0 ? 0.0 : (x / _max).clamp(0.0, 1.0);
             return Container(
               height: widget.height,
               decoration: BoxDecoration(
@@ -162,7 +187,7 @@ class _FxSlideToConfirmState extends State<FxSlideToConfirm>
                     ),
                   ),
                   Positioned(
-                    left: 4 + _x,
+                    left: 4 + x,
                     top: 4,
                     child: GestureDetector(
                       onHorizontalDragUpdate: _update,

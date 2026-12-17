@@ -50,7 +50,6 @@ class _FxTiltGlareCardState extends State<FxTiltGlareCard> with FxMotionAware {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final size = constraints.biggest;
         return MouseRegion(
           // Under reduced motion the tilt/glare is disabled (vestibular
           // trigger) — the card renders statically.
@@ -63,6 +62,12 @@ class _FxTiltGlareCardState extends State<FxTiltGlareCard> with FxMotionAware {
           onHover: reduceMotion
               ? null
               : (event) {
+                  // The laid-out size, not `constraints.biggest`, which is
+                  // infinite along a scroll view's axis.
+                  final box = context.findRenderObject();
+                  final size = box is RenderBox && box.hasSize
+                      ? box.size
+                      : Size.zero;
                   if (size.isEmpty) return;
                   _state.value = _TiltState(
                     target: Offset(

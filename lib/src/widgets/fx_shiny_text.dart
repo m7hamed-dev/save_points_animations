@@ -23,7 +23,8 @@ class FxShinyText extends StatefulWidget {
 
   final String text;
 
-  /// Base text style; its `color` (or black) is the resting glyph color.
+  /// Base text style; its `color` (or else the ambient [DefaultTextStyle]
+  /// color, or black) is the resting glyph color.
   final TextStyle? style;
 
   /// Color of the travelling highlight.
@@ -32,7 +33,7 @@ class FxShinyText extends StatefulWidget {
   /// Half-width of the highlight band, as a fraction of the text width.
   final double band;
 
-  /// Time for one sweep (plus its pause off-screen).
+  /// Time for one sweep, from off the leading edge to off the trailing edge.
   final Duration duration;
 
   @override
@@ -89,7 +90,12 @@ class _FxShinyTextState extends State<FxShinyText>
 
   @override
   Widget build(BuildContext context) {
-    final base = widget.style?.color ?? const Color(0xFF000000);
+    // Match what the Text itself would inherit (e.g. light text in a dark
+    // theme) rather than forcing black when `style.color` is unset.
+    final base =
+        widget.style?.color ??
+        DefaultTextStyle.of(context).style.color ??
+        const Color(0xFF000000);
     final band = widget.band.clamp(0.02, 0.45);
     return RepaintBoundary(
       child: AnimatedBuilder(

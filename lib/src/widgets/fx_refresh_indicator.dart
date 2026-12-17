@@ -597,6 +597,9 @@ class FxRefreshIndicatorState extends State<FxRefreshIndicator>
   void _show() {
     final completer = Completer<void>();
     _pendingRefreshFuture = completer.future;
+    // A show() during the finish animation interrupts it: the next finish
+    // starts over instead of jumping to its end.
+    _exit.value = 0;
     setState(() => _setStatus(FxRefreshStatus.snap));
     _position
         .animateTo(
@@ -608,9 +611,18 @@ class FxRefreshIndicatorState extends State<FxRefreshIndicator>
           if (!mounted || _status != FxRefreshStatus.snap) return;
           setState(() => _setStatus(FxRefreshStatus.refresh));
           if (!reduceMotion) _spin.repeat();
-          widget.onRefresh().whenComplete(() {
+          Future<void> refresh;
+          try {
+            refresh = widget.onRefresh();
+          } catch (error, stack) {
+            // A callback that throws before returning a future still ends
+            // the refresh, like one whose future fails.
+            refresh = Future<void>.error(error, stack);
+          }
+          refresh.whenComplete(() {
+            // show()'s future completes even if the indicator is gone.
+            if (!completer.isCompleted) completer.complete();
             if (mounted && _status == FxRefreshStatus.refresh) {
-              completer.complete();
               _dismiss(FxRefreshStatus.done);
             }
           });

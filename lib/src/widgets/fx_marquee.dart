@@ -1,5 +1,6 @@
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+import 'package:save_points_animations/src/core/fx_motion.dart';
 
 /// Continuously scrolls [child] horizontally — a marquee / ticker for text or
 /// content that's wider than its box.
@@ -31,7 +32,7 @@ class FxMarquee extends StatefulWidget {
 }
 
 class _FxMarqueeState extends State<FxMarquee>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, FxMotionAware {
   final GlobalKey _key = GlobalKey();
   late final Ticker _ticker;
   Duration _last = Duration.zero;
@@ -53,6 +54,13 @@ class _FxMarqueeState extends State<FxMarquee>
     if (oldWidget.child != widget.child || oldWidget.gap != widget.gap) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
     }
+  }
+
+  // Toggling the OS setting at runtime stops / resumes the scroll. The size
+  // can't be read during build, so re-sync after this frame.
+  @override
+  void onReduceMotionChanged(bool reduceMotion) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
   }
 
   void _measure() {
@@ -90,6 +98,7 @@ class _FxMarqueeState extends State<FxMarquee>
     // wider-than-viewport content lays out without overflowing and is clipped
     // to the box. The transform drives the scroll; the viewport itself is
     // static (NeverScrollableScrollPhysics).
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     return RepaintBoundary(
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -106,8 +115,13 @@ class _FxMarqueeState extends State<FxMarquee>
               widget.child,
             ],
           ),
-          builder: (context, offset, child) =>
-              Transform.translate(offset: Offset(-offset, 0), child: child),
+          // Right-to-left, the viewport anchors the row at its right edge
+          // and the row starts on the right, so the content flows rightwards
+          // (the repeat comes in from the left).
+          builder: (context, offset, child) => Transform.translate(
+            offset: Offset(rtl ? offset : -offset, 0),
+            child: child,
+          ),
         ),
       ),
     );

@@ -32,49 +32,44 @@ class FxTimeline extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = 0; i < items.length; i++)
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    width: dotSize,
-                    child: Column(
-                      children: [
-                        Container(
-                          width: dotSize,
-                          height: dotSize,
-                          decoration: BoxDecoration(
-                            color: color,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        if (i < items.length - 1)
-                          Expanded(
-                            child: Center(
-                              child: SizedBox(
-                                width: lineWidth,
-                                child: ColoredBox(
-                                  color: color.withValues(alpha: 0.4),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+            // A Stack (not IntrinsicHeight) lets the connector span the
+            // entry's height without asking the item for intrinsic sizes,
+            // which e.g. a LayoutBuilder item cannot provide.
+            Stack(
+              children: [
+                if (i < items.length - 1)
+                  PositionedDirectional(
+                    start: (dotSize - lineWidth) / 2,
+                    top: dotSize,
+                    bottom: 0,
+                    width: lineWidth,
+                    child: ColoredBox(color: color.withValues(alpha: 0.4)),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(bottom: spacing),
-                      child: items[i]
-                          .animate()
-                          .fadeIn()
-                          .slideX(0.12)
-                          .delay(interval * i),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: dotSize,
+                      height: dotSize,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(bottom: spacing),
+                        child: items[i]
+                            .animate()
+                            .fadeIn()
+                            .slideX(0.12)
+                            .delay(interval * i),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
         ],
       ),

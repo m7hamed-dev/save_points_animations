@@ -39,6 +39,8 @@ class FxSegmentedControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = segments.length;
+    // Nothing to select: an empty track (1 / n below would be infinite).
+    if (n == 0) return SizedBox(height: height);
     final alignX = n <= 1 ? 0.0 : -1 + 2 * selectedIndex / (n - 1);
     return Container(
       height: height,
@@ -49,7 +51,8 @@ class FxSegmentedControl extends StatelessWidget {
       child: Stack(
         children: [
           AnimatedAlign(
-            alignment: Alignment(alignX, 0),
+            // Directional, so the pill follows the Row's order in RTL.
+            alignment: AlignmentDirectional(alignX, 0),
             duration: duration,
             curve: curve,
             child: FractionallySizedBox(

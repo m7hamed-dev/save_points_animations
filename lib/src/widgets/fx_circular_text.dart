@@ -53,7 +53,16 @@ class _FxCircularTextState extends State<FxCircularText>
     // spin here once the flag is known.
     if (!_kicked) {
       _kicked = true;
-      if (widget.spin && !reduceMotion) _controller.repeat();
+      if (widget.spin && !reduceMotion) _loop();
+    }
+  }
+
+  // A zero spin duration has no period to repeat over: hold still instead.
+  void _loop() {
+    if (widget.spinDuration > Duration.zero) {
+      _controller.repeat();
+    } else {
+      _controller.stop();
     }
   }
 
@@ -62,7 +71,7 @@ class _FxCircularTextState extends State<FxCircularText>
     if (reduceMotion || !widget.spin) {
       _controller.stop();
     } else if (!_controller.isAnimating) {
-      _controller.repeat();
+      _loop();
     }
   }
 
@@ -72,14 +81,14 @@ class _FxCircularTextState extends State<FxCircularText>
     if (oldWidget.spinDuration != widget.spinDuration) {
       _controller.duration = widget.spinDuration;
       // A running repeat keeps its old period until restarted.
-      if (_controller.isAnimating) _controller.repeat();
+      if (widget.spin && !reduceMotion) _loop();
     }
     if (oldWidget.text != widget.text || oldWidget.style != widget.style) {
       _buildPainters();
     }
     if (oldWidget.spin != widget.spin) {
       if (widget.spin && !reduceMotion) {
-        _controller.repeat();
+        _loop();
       } else {
         _controller.stop();
       }
@@ -112,14 +121,18 @@ class _FxCircularTextState extends State<FxCircularText>
   Widget build(BuildContext context) {
     final dimension = (widget.radius + (widget.style.fontSize ?? 14)) * 2;
     return RepaintBoundary(
-      child: SizedBox.square(
-        dimension: dimension,
-        child: CustomPaint(
-          painter: _CircularTextPainter(
-            animation: _controller,
-            painters: _painters,
-            radius: widget.radius,
-            style: widget.style,
+      // The glyphs are only painted: expose the text to screen readers.
+      child: Semantics(
+        label: widget.text,
+        child: SizedBox.square(
+          dimension: dimension,
+          child: CustomPaint(
+            painter: _CircularTextPainter(
+              animation: _controller,
+              painters: _painters,
+              radius: widget.radius,
+              style: widget.style,
+            ),
           ),
         ),
       ),

@@ -1,3 +1,4 @@
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:save_points_animations/src/widgets/fx_switcher.dart';
 
@@ -40,13 +41,29 @@ class _FxCountdownState extends State<FxCountdown>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: widget.duration);
+    _controller = AnimationController(vsync: this, duration: _duration);
     _controller
       ..addListener(_tick)
-      ..addStatusListener((status) {
-        if (status == AnimationStatus.completed) widget.onComplete?.call();
-      })
+      ..addStatusListener(_onStatus)
       ..forward();
+  }
+
+  /// A negative duration (a deadline already passed) counts as zero.
+  Duration get _duration =>
+      widget.duration.isNegative ? Duration.zero : widget.duration;
+
+  void _onStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed) return;
+    // A zero duration completes synchronously in initState / didUpdateWidget,
+    // i.e. during build: call back after the frame so it may call setState.
+    final binding = SchedulerBinding.instance;
+    if (binding.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      binding.addPostFrameCallback((_) {
+        if (mounted) widget.onComplete?.call();
+      });
+    } else {
+      widget.onComplete?.call();
+    }
   }
 
   /// The whole seconds the default display last built.
@@ -56,7 +73,7 @@ class _FxCountdownState extends State<FxCountdown>
   /// not on every frame. A custom [FxCountdown.builder] gets every frame
   /// through its own [AnimatedBuilder].
   void _tick() {
-    if (widget.builder == null && _remaining.inSeconds != _shownSeconds) {
+    if (widget.builder == null && _secondsLeft != _shownSeconds) {
       setState(() {});
     }
   }
@@ -65,7 +82,7 @@ class _FxCountdownState extends State<FxCountdown>
   void didUpdateWidget(covariant FxCountdown oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.duration != widget.duration) {
-      _controller.duration = widget.duration;
+      _controller.duration = _duration;
       _controller.forward(from: _controller.value);
     }
   }
@@ -77,9 +94,11 @@ class _FxCountdownState extends State<FxCountdown>
   }
 
   Duration get _remaining => Duration(
-    milliseconds: (widget.duration.inMilliseconds * (1 - _controller.value))
-        .round(),
+    milliseconds: (_duration.inMilliseconds * (1 - _controller.value)).round(),
   );
+
+  /// Whole seconds left, rounded up: it reads 0 only once time is up.
+  int get _secondsLeft => (_remaining.inMilliseconds / 1000).ceil();
 
   @override
   Widget build(BuildContext context) {
@@ -92,7 +111,7 @@ class _FxCountdownState extends State<FxCountdown>
         ),
       );
     }
-    final seconds = _shownSeconds = _remaining.inSeconds;
+    final seconds = _shownSeconds = _secondsLeft;
     return RepaintBoundary(
       child: Semantics(
         liveRegion: true,

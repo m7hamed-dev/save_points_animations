@@ -80,7 +80,10 @@ class _FxShineState extends State<FxShine>
   @override
   void onReduceMotionChanged(bool reduceMotion) {
     if (reduceMotion) {
-      _controller.stop();
+      // Park the band off the child (value 0) instead of freezing it mid-sweep.
+      _controller
+        ..stop()
+        ..value = 0;
     } else {
       _kicked = true;
       _play();

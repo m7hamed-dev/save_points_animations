@@ -7,7 +7,9 @@ import 'package:flutter/widgets.dart';
 /// FxTagChips(
 ///   tags: const ['All', 'Design', 'Code'],
 ///   selected: _selected,
-///   onToggle: (i) => setState(() => _selected.toggle(i)),
+///   onToggle: (i) => setState(() {
+///     if (!_selected.remove(i)) _selected.add(i);
+///   }),
 /// );
 /// ```
 class FxTagChips extends StatelessWidget {

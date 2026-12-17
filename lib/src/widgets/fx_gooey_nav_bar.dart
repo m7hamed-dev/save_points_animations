@@ -41,7 +41,9 @@ class FxGooeyNavBar extends StatefulWidget {
 class _FxGooeyNavBarState extends State<FxGooeyNavBar>
     with SingleTickerProviderStateMixin, FxMotionAware {
   late final AnimationController _controller;
-  late int _previous = widget.currentIndex;
+
+  // Where the blob travels from, as a (fractional) item index.
+  late double _from = widget.currentIndex.toDouble();
 
   @override
   void initState() {
@@ -60,7 +62,10 @@ class _FxGooeyNavBarState extends State<FxGooeyNavBar>
       _controller.duration = widget.duration;
     }
     if (oldWidget.currentIndex != widget.currentIndex) {
-      _previous = oldWidget.currentIndex;
+      // Start from where the blob is now, so a tap mid-flight retargets it
+      // smoothly instead of snapping back to the previous destination.
+      final t = Curves.easeInOut.transform(_controller.value);
+      _from += (oldWidget.currentIndex - _from) * t;
       if (reduceMotion) {
         _controller.value = 1;
       } else {
@@ -96,7 +101,7 @@ class _FxGooeyNavBarState extends State<FxGooeyNavBar>
               animation: _controller,
               builder: (context, _) {
                 final t = Curves.easeInOut.transform(_controller.value);
-                final oldX = (_previous + 0.5) * itemWidth;
+                final oldX = (_from + 0.5) * itemWidth;
                 final newX = (widget.currentIndex + 0.5) * itemWidth;
                 final x = oldX + (newX - oldX) * t;
                 // Bulge horizontally at the midpoint of travel.
@@ -106,8 +111,11 @@ class _FxGooeyNavBarState extends State<FxGooeyNavBar>
                 return Stack(
                   alignment: Alignment.center,
                   children: [
-                    Positioned(
-                      left: x - w / 2,
+                    // Measured from the start edge, like the Row of items
+                    // (which mirrors under right-to-left text).
+                    Positioned.directional(
+                      textDirection: Directionality.of(context),
+                      start: x - w / 2,
                       top: (widget.height - blob) / 2,
                       child: Container(
                         width: w,

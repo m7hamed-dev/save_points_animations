@@ -433,12 +433,36 @@ Widget _swap(
   Animation<double> animation,
   Widget Function(Animation<double> shown, Widget child) motion,
 ) {
-  final shown = CurvedAnimation(
-    parent: animation,
-    curve: const Interval(0.5, 1, curve: Curves.easeOutCubic),
+  // drive() needs no disposing, unlike a CurvedAnimation made per call.
+  final shown = animation.drive(
+    CurveTween(curve: const Interval(0.5, 1, curve: Curves.easeOutCubic)),
   );
   return FadeTransition(opacity: shown, child: motion(shown, child));
 }
+
+/// [_swap] where the new child rises into place. A function rather than a
+/// closure, so an `AnimatedSwitcher` rebuilt with it keeps its transitions.
+Widget _riseSwap(Widget child, Animation<double> animation) => _swap(
+  child,
+  animation,
+  (shown, child) => SlideTransition(
+    position: Tween(
+      begin: const Offset(0, 0.35),
+      end: Offset.zero,
+    ).animate(shown),
+    child: child,
+  ),
+);
+
+/// [_swap] where the new child grows into place; see [_riseSwap].
+Widget _growSwap(Widget child, Animation<double> animation) => _swap(
+  child,
+  animation,
+  (shown, child) => ScaleTransition(
+    scale: Tween(begin: 0.5, end: 1.0).animate(shown),
+    child: child,
+  ),
+);
 
 /// A round-capped stroke in [color].
 Paint _stroke(Color color, double width) => Paint()
@@ -780,7 +804,7 @@ class _CapsuleIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final labels = frame.labels;
-    final label = switch (frame.status) {
+    final text = switch (frame.status) {
       FxRefreshStatus.drag || FxRefreshStatus.canceled => labels.pull,
       FxRefreshStatus.armed => labels.release,
       FxRefreshStatus.snap || FxRefreshStatus.refresh => labels.refreshing,
@@ -790,6 +814,23 @@ class _CapsuleIndicator extends StatelessWidget {
         ? Duration.zero
         : const Duration(milliseconds: 300);
     const inset = (height - _badge) / 2;
+    // Built here, not in the pull's builder: neither reads the pull, so
+    // they are not rebuilt on every frame of the drag.
+    final badge = _CapsuleBadge(frame: frame, motion: motion);
+    final label = AnimatedSwitcher(
+      duration: motion,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: AlignmentDirectional.centerStart,
+        children: [...previous, ?current],
+      ),
+      // The old label sinks away, then the new one rises into place.
+      transitionBuilder: _riseSwap,
+      child: _CapsuleLabel(
+        key: ValueKey((text, frame.status)),
+        frame: frame,
+        text: text,
+      ),
+    );
     return _Floating(
       frame: frame,
       extent: height,
@@ -824,7 +865,7 @@ class _CapsuleIndicator extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          _CapsuleBadge(frame: frame, motion: motion),
+                          badge,
                           Flexible(
                             child: ClipRect(
                               child: Align(
@@ -840,36 +881,16 @@ class _CapsuleIndicator extends StatelessWidget {
                   },
                   child: Padding(
                     padding: const EdgeInsetsDirectional.only(start: 10),
-                    child: AnimatedSize(
-                      duration: motion,
-                      curve: Curves.easeOutCubic,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: AnimatedSwitcher(
-                        duration: motion,
-                        layoutBuilder: (current, previous) => Stack(
-                          alignment: AlignmentDirectional.centerStart,
-                          children: [...previous, ?current],
-                        ),
-                        // The old label sinks away, then the new one rises
-                        // into place.
-                        transitionBuilder: (child, animation) => _swap(
-                          child,
-                          animation,
-                          (shown, child) => SlideTransition(
-                            position: Tween(
-                              begin: const Offset(0, 0.35),
-                              end: Offset.zero,
-                            ).animate(shown),
-                            child: child,
+                    // With no motion, a zero-length AnimatedSize finishes
+                    // inside its own layout and trips an assertion.
+                    child: motion == Duration.zero
+                        ? label
+                        : AnimatedSize(
+                            duration: motion,
+                            curve: Curves.easeOutCubic,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: label,
                           ),
-                        ),
-                        child: _CapsuleLabel(
-                          key: ValueKey((label, frame.status)),
-                          frame: frame,
-                          text: label,
-                        ),
-                      ),
-                    ),
                   ),
                 ),
               ),
@@ -1024,14 +1045,7 @@ class _CapsuleIcon extends StatelessWidget {
     };
     return AnimatedSwitcher(
       duration: motion,
-      transitionBuilder: (child, animation) => _swap(
-        child,
-        animation,
-        (shown, child) => ScaleTransition(
-          scale: Tween(begin: 0.5, end: 1.0).animate(shown),
-          child: child,
-        ),
-      ),
+      transitionBuilder: _growSwap,
       child: icon,
     );
   }

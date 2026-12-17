@@ -30,9 +30,32 @@ class _FxTypewriterState extends State<FxTypewriter>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration:
-        widget.duration ?? Duration(milliseconds: 45 * widget.text.length),
+    duration: _duration,
   );
+
+  /// The text as user-perceived characters, so typing never shows half an
+  /// emoji (a lone UTF-16 surrogate can't even be laid out).
+  late List<String> _chars = widget.text.characters.toList();
+
+  Duration get _duration =>
+      widget.duration ?? Duration(milliseconds: 45 * widget.text.length);
+
+  @override
+  void didUpdateWidget(covariant FxTypewriter oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.duration != widget.duration ||
+        oldWidget.text != widget.text) {
+      _controller.duration = _duration;
+    }
+    if (oldWidget.text == widget.text) return;
+    // Type the new text in (e.g. text that arrives after mount).
+    _chars = widget.text.characters.toList();
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _controller.value = 1;
+    } else {
+      _controller.forward(from: 0);
+    }
+  }
 
   @override
   void initState() {
@@ -59,13 +82,12 @@ class _FxTypewriterState extends State<FxTypewriter>
       animation: _controller,
       builder: (context, _) {
         final progress = widget.curve.transform(_controller.value);
-        final count = (progress * widget.text.length).round();
-        final shown = widget.text.substring(
+        final count = (progress * _chars.length).round().clamp(
           0,
-          count.clamp(0, widget.text.length),
+          _chars.length,
         );
-        final showCursor =
-            widget.cursor.isNotEmpty && count < widget.text.length;
+        final shown = _chars.take(count).join();
+        final showCursor = widget.cursor.isNotEmpty && count < _chars.length;
         return Text(
           showCursor ? '$shown${widget.cursor}' : shown,
           style: widget.style,
@@ -94,7 +116,9 @@ class FxAnimatedText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final chars = text.split('');
+    // Split into user-perceived characters, not UTF-16 code units: a code
+    // unit split cuts an emoji into two lone surrogates that can't render.
+    final chars = text.characters.toList();
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
@@ -151,7 +175,10 @@ class _FxCountUpState extends State<FxCountUp>
   void didUpdateWidget(covariant FxCountUp oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.end != widget.end) {
-      _from = _currentValue;
+      // Count on from the number on screen, which was eased toward the old
+      // end (_currentValue would already use the new one).
+      final t = oldWidget.curve.transform(_controller.value);
+      _from = _from + (oldWidget.end - _from) * t;
       _controller
         ..reset()
         ..forward();

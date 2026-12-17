@@ -39,7 +39,12 @@ class _FxScratchCardState extends State<FxScratchCard> {
       final last = _points.last;
       if ((p - last).distanceSquared < _minSpacing * _minSpacing) return;
     }
-    _points.add(p);
+    if (_points.isEmpty) {
+      // First scratch: expose the (now partly revealed) child to semantics.
+      setState(() => _points.add(p));
+    } else {
+      _points.add(p);
+    }
     _revision.value++;
   }
 
@@ -57,7 +62,9 @@ class _FxScratchCardState extends State<FxScratchCard> {
       child: Stack(
         fit: StackFit.passthrough,
         children: [
-          widget.child,
+          // Fully covered content is hidden from screen readers too, so the
+          // prize isn't announced before the user starts scratching.
+          ExcludeSemantics(excluding: _points.isEmpty, child: widget.child),
           Positioned.fill(
             child: CustomPaint(
               painter: _ScratchPainter(

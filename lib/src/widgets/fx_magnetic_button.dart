@@ -37,16 +37,18 @@ class _FxMagneticButtonState extends State<FxMagneticButton>
   final ValueNotifier<_MagneticState> _state = ValueNotifier(
     const _MagneticState(offset: Offset.zero, hovering: false),
   );
-  Size _size = Size.zero;
-
   void _onHover(PointerHoverEvent event) {
     if (reduceMotion) return;
-    if (_size == Size.zero) return;
-    final center = Offset(_size.width / 2, _size.height / 2);
+    // The laid-out size of the target (the hover position is local to it),
+    // not the incoming constraints, which are only an upper bound.
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || box.size.isEmpty) return;
+    final size = box.size;
+    final center = Offset(size.width / 2, size.height / 2);
     final delta = event.localPosition - center;
     // Normalize by half-size so the pull saturates near the edges.
-    final nx = (delta.dx / (_size.width / 2)).clamp(-1.0, 1.0);
-    final ny = (delta.dy / (_size.height / 2)).clamp(-1.0, 1.0);
+    final nx = (delta.dx / (size.width / 2)).clamp(-1.0, 1.0);
+    final ny = (delta.dy / (size.height / 2)).clamp(-1.0, 1.0);
     _state.value = _MagneticState(
       offset: Offset(nx * widget.strength, ny * widget.strength),
       hovering: true,
@@ -82,33 +84,28 @@ class _FxMagneticButtonState extends State<FxMagneticButton>
         onActivate: onTap,
         builder: (context, showFocus) => GestureDetector(
           onTap: onTap,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              _size = constraints.biggest;
-              return ValueListenableBuilder<_MagneticState>(
-                valueListenable: _state,
-                child: widget.child,
-                builder: (context, state, child) {
-                  // Keyboard focus lifts the target like a hover (no pull),
-                  // instantly under reduced motion.
-                  final lifted = state.hovering || showFocus;
-                  return TweenAnimationBuilder<Offset>(
-                    tween: Tween<Offset>(end: state.offset),
-                    duration: state.hovering
-                        ? const Duration(milliseconds: 90)
-                        : const Duration(milliseconds: 420),
-                    curve: state.hovering ? Curves.easeOut : Curves.elasticOut,
-                    builder: (context, offset, child) =>
-                        Transform.translate(offset: offset, child: child),
-                    child: AnimatedScale(
-                      scale: lifted ? widget.scaleOnHover : 1,
-                      duration: reduceMotion
-                          ? Duration.zero
-                          : const Duration(milliseconds: 180),
-                      child: child,
-                    ),
-                  );
-                },
+          child: ValueListenableBuilder<_MagneticState>(
+            valueListenable: _state,
+            child: widget.child,
+            builder: (context, state, child) {
+              // Keyboard focus lifts the target like a hover (no pull),
+              // instantly under reduced motion.
+              final lifted = state.hovering || showFocus;
+              return TweenAnimationBuilder<Offset>(
+                tween: Tween<Offset>(end: state.offset),
+                duration: state.hovering
+                    ? const Duration(milliseconds: 90)
+                    : const Duration(milliseconds: 420),
+                curve: state.hovering ? Curves.easeOut : Curves.elasticOut,
+                builder: (context, offset, child) =>
+                    Transform.translate(offset: offset, child: child),
+                child: AnimatedScale(
+                  scale: lifted ? widget.scaleOnHover : 1,
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  child: child,
+                ),
               );
             },
           ),

@@ -47,6 +47,23 @@ class _FxFloatingFieldState extends State<FxFloatingField> {
     _controller.addListener(_onChange);
   }
 
+  @override
+  void didUpdateWidget(covariant FxFloatingField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.controller == oldWidget.controller) return;
+    // Move the listener to the controller now in use, keeping the text when
+    // switching to an internal one (as TextField does).
+    (oldWidget.controller ?? _internalController)?.removeListener(_onChange);
+    final old = oldWidget.controller;
+    if (widget.controller == null && old != null) {
+      _internalController = TextEditingController.fromValue(old.value);
+    } else if (widget.controller != null) {
+      _internalController?.dispose();
+      _internalController = null;
+    }
+    _controller.addListener(_onChange);
+  }
+
   void _onChange() => setState(() {});
 
   @override
@@ -74,10 +91,11 @@ class _FxFloatingFieldState extends State<FxFloatingField> {
             height: 46,
             child: Stack(
               children: [
-                AnimatedPositioned(
+                // Start-aligned, like the text, so it mirrors under RTL.
+                AnimatedPositionedDirectional(
                   duration: const Duration(milliseconds: 180),
                   curve: Curves.easeOut,
-                  left: 0,
+                  start: 0,
                   top: floating ? 0 : 20,
                   child: AnimatedDefaultTextStyle(
                     duration: const Duration(milliseconds: 180),

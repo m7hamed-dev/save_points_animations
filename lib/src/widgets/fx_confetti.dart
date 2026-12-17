@@ -78,6 +78,8 @@ class _FxConfettiState extends State<FxConfetti>
   @override
   void didUpdateWidget(covariant FxConfetti oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Applies from the next burst.
+    _anim.duration = widget.duration;
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller?.removeListener(_burst);
       widget.controller?.addListener(_burst);

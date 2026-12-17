@@ -117,9 +117,14 @@ class _FxSpotlightState extends State<FxSpotlight>
 
           if (!widget.followPointer) return stack;
 
-          final size = constraints.biggest;
           return MouseRegion(
             onHover: (event) {
+              // The laid-out size, not `constraints.biggest`, which is
+              // infinite along a scroll view's axis.
+              final box = context.findRenderObject();
+              final size = box is RenderBox && box.hasSize
+                  ? box.size
+                  : Size.zero;
               if (size.isEmpty) return;
               setState(() {
                 _pointer = Alignment(

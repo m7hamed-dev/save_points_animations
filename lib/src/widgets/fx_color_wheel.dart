@@ -42,16 +42,28 @@ class FxColorWheel extends StatelessWidget {
     final radius = size / 2;
     final angle = hsv.h * math.pi / 180;
     final selDist = hsv.s * radius;
+    // Pick only once a tap or a pan wins the gesture arena (not on pointer
+    // down), so a scroll that starts on the wheel picks nothing; the tap
+    // reports its down position, like Flutter's Slider.
     return GestureDetector(
-      onPanDown: (d) => _emit(d.localPosition),
+      onPanStart: (d) => _emit(d.localPosition),
       onPanUpdate: (d) => _emit(d.localPosition),
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: CustomPaint(
-          painter: _WheelPainter(value),
+      child: GestureDetector(
+        // A semantic tap has no position to pick from.
+        excludeFromSemantics: true,
+        onTapDown: (d) => _emit(d.localPosition),
+        child: SizedBox(
+          width: size,
+          height: size,
           child: Stack(
             children: [
+              // The 360-segment wheel only changes with [value]; its own layer
+              // keeps it from repainting each frame the selector moves.
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: CustomPaint(painter: _WheelPainter(value)),
+                ),
+              ),
               AnimatedPositioned(
                 duration: const Duration(milliseconds: 120),
                 curve: Curves.easeOut,

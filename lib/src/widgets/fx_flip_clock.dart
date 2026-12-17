@@ -57,9 +57,12 @@ class _FlipCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textStyle =
-        (style ?? const TextStyle(fontSize: 32, fontWeight: FontWeight.bold))
-            .copyWith(color: const Color(0xFFFFFFFF));
+    final base =
+        style ?? const TextStyle(fontSize: 32, fontWeight: FontWeight.bold);
+    // White on the dark card unless the style picks its own color.
+    final textStyle = base.color == null
+        ? base.copyWith(color: const Color(0xFFFFFFFF))
+        : base;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(color: background, borderRadius: .circular(6)),

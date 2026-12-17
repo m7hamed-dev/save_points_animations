@@ -198,13 +198,31 @@ class _FxHoverableState extends State<_FxHoverable>
     duration: widget.duration,
   );
 
-  late final Animation<double> _scale = Tween<double>(
-    begin: 1.0,
-    end: widget.hoverScale,
-  ).animate(CurvedAnimation(parent: _controller, curve: widget.curve));
+  late CurvedAnimation _curve = _curved();
+  late Animation<double> _scale = _scaled();
+
+  CurvedAnimation _curved() =>
+      CurvedAnimation(parent: _controller, curve: widget.curve);
+
+  Animation<double> _scaled() =>
+      Tween<double>(begin: 1.0, end: widget.hoverScale).animate(_curve);
+
+  @override
+  void didUpdateWidget(_FxHoverable old) {
+    super.didUpdateWidget(old);
+    _controller.duration = widget.duration;
+    if (old.curve != widget.curve) {
+      _curve.dispose();
+      _curve = _curved();
+      _scale = _scaled();
+    } else if (old.hoverScale != widget.hoverScale) {
+      _scale = _scaled();
+    }
+  }
 
   @override
   void dispose() {
+    _curve.dispose();
     _controller.dispose();
     super.dispose();
   }

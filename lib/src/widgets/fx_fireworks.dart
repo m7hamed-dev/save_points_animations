@@ -68,9 +68,16 @@ class _FxFireworksState extends State<FxFireworks>
       _bursts.clear();
       _frame.value++;
     } else if (!_ticker.isTicking) {
+      // A restarted ticker counts from zero again: restart the spawn clock
+      // with it, or no burst would spawn until it caught up with the old one.
+      _now = 0;
+      _lastSpawn = 0;
       _ticker.start();
     }
   }
+
+  // Read by the painter at paint time; ticks only repaint, never rebuild.
+  double _clock() => _now;
 
   void _tick(Duration elapsed) {
     _now = elapsed.inMicroseconds / 1e6;
@@ -119,7 +126,7 @@ class _FxFireworksState extends State<FxFireworks>
               child: CustomPaint(
                 painter: _FireworksPainter(
                   bursts: _bursts,
-                  now: _now,
+                  now: _clock,
                   life: _life,
                   repaint: _frame,
                 ),
@@ -161,7 +168,9 @@ class _FireworksPainter extends CustomPainter {
   }) : super(repaint: repaint);
 
   final List<_Burst> bursts;
-  final double now;
+
+  /// The current time in seconds, read when painting.
+  final double Function() now;
   final double life;
 
   // One Paint reused for every spark every frame; only its color is mutated.
@@ -169,6 +178,7 @@ class _FireworksPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final now = this.now();
     for (final b in bursts) {
       final t = ((now - b.birth) / life).clamp(0.0, 1.0);
       final origin = Offset(

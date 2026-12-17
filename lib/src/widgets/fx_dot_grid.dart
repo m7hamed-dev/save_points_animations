@@ -37,8 +37,17 @@ class _FxDotGridState extends State<FxDotGrid>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: widget.duration)
-      ..repeat();
+    _controller = AnimationController(vsync: this, duration: widget.duration);
+    _loop();
+  }
+
+  // A zero duration has no period to repeat over: hold still instead.
+  void _loop() {
+    if (widget.duration > Duration.zero) {
+      _controller.repeat();
+    } else {
+      _controller.stop();
+    }
   }
 
   @override
@@ -48,7 +57,7 @@ class _FxDotGridState extends State<FxDotGrid>
       _controller.duration = widget.duration;
       // A running repeat keeps its old period until restarted; a
       // controller stopped for reduced motion stays stopped.
-      if (_controller.isAnimating) _controller.repeat();
+      if (!reduceMotion) _loop();
     }
   }
 
@@ -57,7 +66,7 @@ class _FxDotGridState extends State<FxDotGrid>
     if (reduce) {
       _controller.stop();
     } else {
-      _controller.repeat();
+      _loop();
     }
   }
 
@@ -109,6 +118,8 @@ class _DotGridPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // A non-positive spacing would never advance the loops below.
+    if (spacing <= 0) return;
     final phase = _animation.value * 2 * math.pi;
     final invPeriod = 1 / (spacing * 3);
     for (var y = spacing / 2; y < size.height; y += spacing) {

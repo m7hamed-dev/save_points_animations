@@ -52,10 +52,14 @@ class _FxRippleState extends State<FxRipple>
   }
 
   void _addRipple(Offset position) {
+    if (!_ticker.isActive) {
+      // A (re)started ticker counts `elapsed` from zero again, so the new
+      // ripple's start must be measured on that fresh clock.
+      _elapsed = Duration.zero;
+      _ticker.start();
+    }
     _ripples.add(_Ripple(position: position, start: _elapsed));
-    if (!_ticker.isActive) _ticker.start();
     _frame.value++;
-    widget.onTap?.call();
   }
 
   @override
@@ -70,12 +74,16 @@ class _FxRippleState extends State<FxRipple>
     return RepaintBoundary(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
+        // The ripple starts on touch-down; `onTap` fires only for a completed
+        // tap (not for a press that turns into a scroll or is cancelled).
         onTapDown: (details) => _addRipple(details.localPosition),
+        onTap: widget.onTap,
         child: ClipRect(
           child: CustomPaint(
             foregroundPainter: _RipplePainter(
               ripples: _ripples,
-              elapsed: _elapsed,
+              // Read at paint time: ticks only bump `_frame` (no rebuild).
+              elapsed: () => _elapsed,
               duration: widget.duration,
               color: widget.color,
               repaint: _frame,
@@ -105,16 +113,17 @@ class _RipplePainter extends CustomPainter {
   }) : super(repaint: repaint);
 
   final List<_Ripple> ripples;
-  final Duration elapsed;
+  final Duration Function() elapsed;
   final Duration duration;
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     final maxR = size.longestSide;
+    final now = elapsed();
     for (final r in ripples) {
       final progress =
-          ((elapsed - r.start).inMicroseconds / duration.inMicroseconds).clamp(
+          ((now - r.start).inMicroseconds / duration.inMicroseconds).clamp(
             0.0,
             1.0,
           );

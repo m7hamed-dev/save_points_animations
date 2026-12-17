@@ -75,43 +75,52 @@ class _Reaction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOut,
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnimatedOpacity(
-              opacity: isSelected && label != null ? 1 : 0,
-              duration: const Duration(milliseconds: 180),
-              child: Container(
-                margin: const EdgeInsets.only(bottom: 4),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: const Color(0xE6222222),
-                  borderRadius: .circular(8),
-                ),
-                child: Text(
-                  label ?? '',
-                  style: const TextStyle(
-                    color: Color(0xFFFFFFFF),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
+    // Screen readers announce each reaction as a button and which one is
+    // currently chosen.
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedOpacity(
+                opacity: isSelected && label != null ? 1 : 0,
+                duration: const Duration(milliseconds: 180),
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xE6222222),
+                    borderRadius: .circular(8),
+                  ),
+                  child: Text(
+                    label ?? '',
+                    style: const TextStyle(
+                      color: Color(0xFFFFFFFF),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
-            ),
-            AnimatedScale(
-              scale: isSelected ? 1.5 : 1,
-              duration: const Duration(milliseconds: 260),
-              curve: Curves.easeOutBack,
-              child: Text(emoji, style: const TextStyle(fontSize: 26)),
-            ),
-          ],
+              AnimatedScale(
+                scale: isSelected ? 1.5 : 1,
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutBack,
+                child: Text(emoji, style: const TextStyle(fontSize: 26)),
+              ),
+            ],
+          ),
         ),
       ),
     );

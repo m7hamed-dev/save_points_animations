@@ -289,6 +289,14 @@ class RenderFxPaintComposite extends RenderProxyBox {
     transform.multiply(effectiveTransform);
   }
 
+  // Like Opacity and FadeTransition: a fully transparent child is not
+  // announced (semantics are already marked dirty on every frame).
+  @override
+  void visitChildrenForSemantics(RenderObjectVisitor visitor) {
+    final child = this.child;
+    if (child != null && _alpha != 0) visitor(child);
+  }
+
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);

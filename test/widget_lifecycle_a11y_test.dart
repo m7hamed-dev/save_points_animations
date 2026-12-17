@@ -131,12 +131,24 @@ void main() {
       await tester.pumpWidget(_host(kenBurns, reduceMotion: true));
       await tester.pump();
       expect(tester.hasRunningAnimations, isFalse);
-      expect(
+      // The zoom / pan wrappers stay in the tree (so a runtime toggle keeps
+      // the child's state) but hold the identity: no zoom, no pan.
+      for (final transform in tester.widgetList<Transform>(
         find.descendant(
           of: find.byType(FxKenBurns),
           matching: find.byType(Transform),
         ),
-        findsNothing,
+      )) {
+        expect(transform.transform.isIdentity(), isTrue);
+      }
+      expect(
+        tester.getRect(
+          find.descendant(
+            of: find.byType(FxKenBurns),
+            matching: find.byType(ColoredBox),
+          ),
+        ),
+        tester.getRect(find.byType(FxKenBurns)),
       );
     });
 
@@ -211,8 +223,9 @@ void main() {
           ),
         ),
       );
+      // Whole seconds round up, so it reads 0 only once time is up.
       await tester.pump(const Duration(milliseconds: 100)); // 2.9s left
-      expect(find.text('2'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
 
       digitBuilds = 0;
       for (var i = 0; i < 30; i++) {
@@ -222,7 +235,7 @@ void main() {
 
       await tester.pump(const Duration(milliseconds: 500)); // 1.9s left
       expect(digitBuilds, 1);
-      expect(find.text('1'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
       debugOnRebuildDirtyWidget = null;
 
       await tester.pump(const Duration(seconds: 2));

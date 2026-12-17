@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 /// An iOS-style scrolling wheel picker. Items curve away with perspective and
@@ -47,13 +49,24 @@ class _FxWheelPickerState extends State<FxWheelPicker> {
     if (widget.selectedIndex != _current &&
         widget.selectedIndex != oldWidget.selectedIndex) {
       _current = widget.selectedIndex;
-      _controller.animateToItem(
+      final run = _controller.animateToItem(
         widget.selectedIndex,
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOut,
       );
+      // The parent chose this index: don't report the items scrolled past
+      // on the way (completes early if the user grabs the wheel).
+      _programmatic = run;
+      unawaited(
+        run.whenComplete(() {
+          if (identical(_programmatic, run)) _programmatic = null;
+        }),
+      );
     }
   }
+
+  /// The programmatic [FixedExtentScrollController.animateToItem] in flight.
+  Future<void>? _programmatic;
 
   @override
   void dispose() {
@@ -85,7 +98,7 @@ class _FxWheelPickerState extends State<FxWheelPicker> {
             physics: const FixedExtentScrollPhysics(),
             onSelectedItemChanged: (i) {
               setState(() => _current = i);
-              widget.onChanged(i);
+              if (_programmatic == null) widget.onChanged(i);
             },
             childDelegate: ListWheelChildBuilderDelegate(
               childCount: widget.items.length,

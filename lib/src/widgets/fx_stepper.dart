@@ -86,7 +86,11 @@ class _FxStepperState extends State<FxStepper> {
                 if (reduceMotion) {
                   return FadeTransition(opacity: animation, child: child);
                 }
-                final offset = goingUp ? 1.0 : -1.0;
+                // The outgoing number (its animation runs in reverse) leaves
+                // on the opposite side, so both move the same way: up for an
+                // increase, down for a decrease.
+                final incoming = child.key == ValueKey<int>(widget.value);
+                final offset = (goingUp ? 1.0 : -1.0) * (incoming ? 1 : -1);
                 return ClipRect(
                   child: SlideTransition(
                     position: Tween<Offset>(

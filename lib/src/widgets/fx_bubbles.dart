@@ -39,7 +39,7 @@ class FxBubbles extends StatefulWidget {
 
 class _FxBubblesState extends State<FxBubbles>
     with SingleTickerProviderStateMixin, FxMotionAware {
-  late final math.Random _random = math.Random(widget.seed);
+  late math.Random _random = math.Random(widget.seed);
   late final Ticker _ticker;
   late List<_Bubble> _bubbles;
   Duration _last = Duration.zero;
@@ -66,6 +66,40 @@ class _FxBubblesState extends State<FxBubbles>
     }
   }
 
+  @override
+  void didUpdateWidget(covariant FxBubbles oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.seed != widget.seed) {
+      // A new seed means a new (reproducible) layout, as on mount.
+      _random = math.Random(widget.seed);
+      _bubbles = List.generate(
+        widget.count,
+        (_) => _spawn(_random.nextDouble()),
+      );
+      return;
+    }
+    if (oldWidget.speed != widget.speed ||
+        oldWidget.maxRadius != widget.maxRadius) {
+      // Speed and size are drawn per bubble at spawn: draw them again,
+      // keeping every bubble where it is.
+      _bubbles = [
+        for (final b in _bubbles)
+          _spawn(b.y)
+            ..x = b.x
+            ..wobble = b.wobble,
+      ];
+    }
+    if (widget.count < _bubbles.length) {
+      _bubbles = _bubbles.sublist(0, math.max(0, widget.count));
+    } else if (widget.count > _bubbles.length) {
+      _bubbles = [
+        ..._bubbles,
+        for (var i = _bubbles.length; i < widget.count; i++)
+          _spawn(_random.nextDouble()),
+      ];
+    }
+  }
+
   _Bubble _spawn(double y) => _Bubble(
     x: _random.nextDouble(),
     y: y,
@@ -75,7 +109,10 @@ class _FxBubblesState extends State<FxBubbles>
   );
 
   void _tick(Duration elapsed) {
-    final dt = (elapsed - _last).inMicroseconds / 1e6;
+    // Elapsed time includes time spent muted (e.g. TickerMode off). Clamp the
+    // step so a long pause doesn't push every bubble past the top at once
+    // and respawn them all in one row.
+    final dt = math.min((elapsed - _last).inMicroseconds / 1e6, 0.1);
     _last = elapsed;
     for (final b in _bubbles) {
       b

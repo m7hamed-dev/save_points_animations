@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import 'package:save_points_animations/src/core/fx_motion.dart';
+
 /// A simple bar chart whose bars grow to their values (and re-animate whenever
 /// the values change).
 ///
@@ -29,7 +31,10 @@ class FxBarChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final maxV = values.isEmpty ? 1.0 : values.reduce(math.max);
-    final safeMax = maxV == 0 ? 1.0 : maxV;
+    // With no positive value every bar is empty (negatives clamp to 0).
+    final safeMax = maxV <= 0 ? 1.0 : maxV;
+    // Grow (and re-animate) instantly under reduced motion.
+    final animate = fxReduceMotion(context) ? Duration.zero : duration;
     return SizedBox(
       height: height,
       child: Row(
@@ -39,10 +44,13 @@ class FxBarChart extends StatelessWidget {
             if (i > 0) SizedBox(width: spacing),
             Expanded(
               child: TweenAnimationBuilder<double>(
+                // `begin` only applies on mount: bars grow in from zero, then
+                // animate from wherever they are to each new value.
                 tween: Tween<double>(
+                  begin: 0,
                   end: (values[i] / safeMax).clamp(0.0, 1.0),
                 ),
-                duration: duration,
+                duration: animate,
                 curve: Curves.easeOutCubic,
                 builder: (context, v, _) => Align(
                   alignment: Alignment.bottomCenter,

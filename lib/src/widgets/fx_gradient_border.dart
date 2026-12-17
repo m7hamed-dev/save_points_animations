@@ -111,6 +111,8 @@ class _GradientBorderPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // No colors, no border (rather than a StateError from `colors.first`).
+    if (colors.isEmpty) return;
     final t = animation.value;
     final rect = Offset.zero & size;
     _paint

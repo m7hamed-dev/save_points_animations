@@ -30,44 +30,46 @@ class FxScrollProgress extends StatefulWidget {
 }
 
 class _FxScrollProgressState extends State<FxScrollProgress> {
-  ScrollPosition? _position;
+  /// The nearest enclosing [Scrollable]'s position (used without a controller).
+  ScrollPosition? _ancestor;
+  bool _retryScheduled = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _attach();
+    _ancestor = Scrollable.maybeOf(context)?.position;
   }
 
-  @override
-  void didUpdateWidget(covariant FxScrollProgress oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller) {
-      _attach();
-    }
-  }
-
-  void _attach() {
-    final next = widget.controller?.hasClients ?? false
-        ? widget.controller!.position
-        : Scrollable.maybeOf(context)?.position;
-    if (next != _position) {
-      setState(() => _position = next);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _position == null) _attach();
-      });
-    }
+  /// The position being tracked right now. With a [FxScrollProgress.controller]
+  /// it is resolved on every build, so a scroll view attached after the bar
+  /// (e.g. a bar placed above its list) is still picked up.
+  ScrollPosition? get _position {
+    final controller = widget.controller;
+    if (controller == null) return _ancestor;
+    return controller.hasClients ? controller.positions.first : null;
   }
 
   double get _fraction {
     final pos = _position;
-    if (pos == null || !pos.hasContentDimensions) return 0;
+    if (pos == null || !pos.hasContentDimensions || !pos.hasPixels) return 0;
     final max = pos.maxScrollExtent;
     return max <= 0 ? 0.0 : (pos.pixels / max).clamp(0.0, 1.0);
   }
 
   @override
   Widget build(BuildContext context) {
-    final position = _position;
+    final controller = widget.controller;
+    if (controller != null && !controller.hasClients && !_retryScheduled) {
+      // The scroll view may attach later this frame: re-read once it has, so
+      // a non-zero initial offset shows without waiting for a scroll.
+      _retryScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _retryScheduled = false;
+        if (mounted && (widget.controller?.hasClients ?? false)) {
+          setState(() {});
+        }
+      });
+    }
     Widget buildBar() => ClipRRect(
       borderRadius: .circular(widget.borderRadius),
       child: SizedBox(
@@ -77,9 +79,11 @@ class _FxScrollProgressState extends State<FxScrollProgress> {
           children: [
             ColoredBox(color: widget.backgroundColor),
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: FractionallySizedBox(
                 widthFactor: _fraction,
+                // Align loosens the height; keep the fill as tall as the bar.
+                heightFactor: 1,
                 child: ColoredBox(color: widget.color),
               ),
             ),
@@ -87,11 +91,13 @@ class _FxScrollProgressState extends State<FxScrollProgress> {
         ),
       ),
     );
+    // A controller notifies for whichever position is attached to it.
+    final Listenable? listenable = controller ?? _ancestor;
     return RepaintBoundary(
-      child: position == null
+      child: listenable == null
           ? buildBar()
           : AnimatedBuilder(
-              animation: position,
+              animation: listenable,
               builder: (context, _) => buildBar(),
             ),
     );

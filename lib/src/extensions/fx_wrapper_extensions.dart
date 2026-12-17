@@ -2,9 +2,12 @@
 ///
 /// Every widget in `src/widgets/` that takes a `required child` gets a matching
 /// method here, so instead of `FxShine(child: myWidget)` you can write
-/// `myWidget.fxShine()`. Each method mirrors its widget's constructor exactly —
-/// same parameter names, types, and defaults — with the receiver becoming the
-/// `child` argument.
+/// `myWidget.fxShine()`. Each method takes its widget's parameters under the
+/// same names, types, and defaults, with the receiver becoming the `child`
+/// argument. A few constructor parameters have no counterpart here (such as
+/// `seed` on the particle widgets, `stroke`/`strokeWidth` on `FxPulse`, and
+/// `flingVelocity` on `FxSwipeToDismiss`); use the widget's constructor when
+/// you need one of those.
 library;
 
 import 'package:flutter/widgets.dart';

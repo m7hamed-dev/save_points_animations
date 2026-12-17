@@ -93,6 +93,9 @@ class _FxProgressBarState extends State<FxProgressBar>
 
   @override
   Widget build(BuildContext context) {
+    // The fill grows, and the sweep travels, from the start edge: the right
+    // under right-to-left text.
+    final rtl = Directionality.maybeOf(context) == TextDirection.rtl;
     final bar = RepaintBoundary(
       child: ClipRRect(
         borderRadius: .circular(widget.radius),
@@ -109,7 +112,9 @@ class _FxProgressBarState extends State<FxProgressBar>
                   duration: reduceMotion ? Duration.zero : widget.duration,
                   curve: Curves.easeOutCubic,
                   builder: (context, v, child) => Align(
-                    alignment: Alignment.centerLeft,
+                    alignment: rtl
+                        ? Alignment.centerRight
+                        : Alignment.centerLeft,
                     child: FractionallySizedBox(widthFactor: v, child: child),
                   ),
                   child: _fill(),
@@ -118,7 +123,10 @@ class _FxProgressBarState extends State<FxProgressBar>
                 AnimatedBuilder(
                   animation: _controller,
                   builder: (context, child) => Align(
-                    alignment: Alignment(_controller.value * 2 - 1, 0),
+                    alignment: Alignment(
+                      (_controller.value * 2 - 1) * (rtl ? -1 : 1),
+                      0,
+                    ),
                     child: FractionallySizedBox(widthFactor: 0.3, child: child),
                   ),
                   child: _fill(),

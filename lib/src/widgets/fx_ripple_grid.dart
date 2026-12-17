@@ -66,9 +66,12 @@ class _FxRippleGridState extends State<FxRippleGrid>
   }
 
   void _tap(Offset local, Size size) {
-    _center = local;
-    // Reach the far corner so every dot participates.
-    _maxRadius = size.bottomRight(Offset.zero).distance;
+    // Rebuild so the painter (built with the old center) sees the new wave.
+    setState(() {
+      _center = local;
+      // Reach the far corner so every dot participates.
+      _maxRadius = size.bottomRight(Offset.zero).distance;
+    });
     if (reduceMotion) {
       _controller.value = 1; // Skip the animation.
     } else {

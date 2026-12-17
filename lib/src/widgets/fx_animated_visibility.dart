@@ -1,7 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:save_points_animations/src/builders/fx_builder.dart';
 import 'package:save_points_animations/src/controllers/fx_controller.dart';
+import 'package:save_points_animations/src/core/fx_motion.dart';
 import 'package:save_points_animations/src/extensions/fx_widget_extensions.dart';
+import 'package:save_points_animations/src/themes/fx_theme.dart';
 
 /// Applies an entrance chain to `child.animate(...)`.
 ///
@@ -74,12 +76,25 @@ class _FxAnimatedVisibilityState extends State<FxAnimatedVisibility> {
       setState(() => _present = true);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        _fx
-          ..reset()
-          ..forward();
+        if (_reducedMotion) {
+          _fx.seek(1);
+        } else {
+          _fx
+            ..reset()
+            ..forward();
+        }
       });
     } else {
-      final future = _fx.reverse();
+      // Under reduced motion the exit jumps to its end, like the engine's
+      // one-shot effects; removal still happens asynchronously, as it does
+      // after an animated exit.
+      final TickerFuture? future;
+      if (_reducedMotion) {
+        _fx.reset();
+        future = TickerFuture.complete();
+      } else {
+        future = _fx.reverse();
+      }
       if (future == null) {
         _dismiss();
       } else {
@@ -88,6 +103,17 @@ class _FxAnimatedVisibilityState extends State<FxAnimatedVisibility> {
         });
       }
     }
+  }
+
+  /// Whether show/hide should skip the motion, honoring [FxTheme]'s
+  /// reduced-motion settings the same way the effect engine does.
+  bool get _reducedMotion {
+    final theme = FxTheme.of(context);
+    if (!theme.respectReducedMotion ||
+        theme.reducedMotionBehavior == FxReducedMotionBehavior.play) {
+      return false;
+    }
+    return fxReduceMotion(context);
   }
 
   void _dismiss() {

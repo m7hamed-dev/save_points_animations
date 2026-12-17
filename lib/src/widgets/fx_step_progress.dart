@@ -57,13 +57,19 @@ class FxStepProgress extends StatelessWidget {
           Positioned.fill(child: ColoredBox(color: inactiveColor)),
           Positioned.fill(
             child: Align(
-              alignment: Alignment.centerLeft,
+              // Fill from the leading edge (the Row of dots flips in RTL).
+              alignment: AlignmentDirectional.centerStart,
               child: TweenAnimationBuilder<double>(
                 tween: Tween<double>(end: filled),
                 duration: duration,
                 curve: Curves.easeOut,
-                builder: (context, v, child) =>
-                    FractionallySizedBox(widthFactor: v, child: child),
+                // heightFactor 1: Align loosens the height, and a childless
+                // ColoredBox would otherwise collapse to 0 px tall.
+                builder: (context, v, child) => FractionallySizedBox(
+                  widthFactor: v,
+                  heightFactor: 1,
+                  child: child,
+                ),
                 child: ColoredBox(color: activeColor),
               ),
             ),

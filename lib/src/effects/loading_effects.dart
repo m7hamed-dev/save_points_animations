@@ -27,6 +27,9 @@ class ShimmerEffect extends FxEffect {
 
   @override
   void apply(FxAccumulator acc, double t) {
+    // At rest (t at 0 or 1) the band is entirely off the child: skip the
+    // mask layer.
+    if (t <= 0 || t >= 1) return;
     // Sweep the highlight center from before the left edge to past the right.
     final center = fxLerp(-bandWidth, 1 + bandWidth, t);
     final s0 = (center - bandWidth).clamp(0.0, 1.0);
@@ -96,6 +99,9 @@ class SheenEffect extends FxEffect {
 
   @override
   void apply(FxAccumulator acc, double t) {
+    // At rest (t at 0 or 1) the streak is entirely off the child: skip the
+    // mask layer.
+    if (t <= 0 || t >= 1) return;
     final center = fxLerp(-bandWidth, 1 + bandWidth, t);
     final s0 = (center - bandWidth).clamp(0.0, 1.0);
     final s1 = center.clamp(0.0, 1.0);

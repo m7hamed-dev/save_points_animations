@@ -641,11 +641,66 @@ class _FxRunner extends StatefulWidget {
 
 double _ms(Duration d) => d.inMicroseconds / 1000.0;
 
+/// The runner's controller. While [reduced] is set, playback requested from
+/// outside the runner (an [FxController], a trigger) jumps to where it would
+/// end instead of animating, the same as the runner's own reduced-motion
+/// handling.
+class _FxAnimationController extends AnimationController {
+  _FxAnimationController({required super.vsync});
+
+  bool reduced = false;
+
+  /// Whether the latest playback is a loop: a mirrored loop turning back
+  /// around is not a new play.
+  bool looping = false;
+
+  @override
+  TickerFuture forward({double? from}) {
+    looping = false;
+    if (!reduced) return super.forward(from: from);
+    value = upperBound;
+    return TickerFuture.complete();
+  }
+
+  @override
+  TickerFuture reverse({double? from}) {
+    looping = false;
+    if (!reduced) return super.reverse(from: from);
+    value = lowerBound;
+    return TickerFuture.complete();
+  }
+
+  @override
+  TickerFuture repeat({
+    double? min,
+    double? max,
+    bool reverse = false,
+    Duration? period,
+    int? count,
+  }) {
+    looping = !reduced;
+    if (!reduced) {
+      return super.repeat(
+        min: min,
+        max: max,
+        reverse: reverse,
+        period: period,
+        count: count,
+      );
+    }
+    value = upperBound;
+    return TickerFuture.complete();
+  }
+}
+
 class _FxRunnerState extends State<_FxRunner>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
+  late final _FxAnimationController _controller;
   bool _started = false;
   Timer? _delayTimer;
+
+  /// The last status reported to [_onStatus].
+  AnimationStatus _lastStatus = AnimationStatus.dismissed;
 
   // Derived from the chain, the theme and reduced motion; refreshed whenever
   // any of them changes (see [_sync]).
@@ -667,11 +722,12 @@ class _FxRunnerState extends State<_FxRunner>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this);
+    _controller = _FxAnimationController(vsync: this);
     // Rendering at the initial target is not playback: set it before
     // listening, so it reports neither onPlay nor onComplete.
     final target = _config.target;
     if (target != null) _controller.value = target.clamp(0.0, 1.0);
+    _lastStatus = _controller.status;
     _controller.addStatusListener(_onStatus);
     _config.controller?.attach(_controller);
     FxDebugRegistry.activeControllers++;
@@ -718,8 +774,12 @@ class _FxRunnerState extends State<_FxRunner>
   }
 
   void _onStatus(AnimationStatus status) {
+    final previous = _lastStatus;
+    _lastStatus = status;
     switch (status) {
       case AnimationStatus.forward:
+        // A mirrored loop turning back around is not a new play.
+        if (_controller.looping && previous == AnimationStatus.reverse) return;
         _notify(_config.onPlay);
       case AnimationStatus.completed:
         _notify(_config.onComplete);
@@ -747,10 +807,28 @@ class _FxRunnerState extends State<_FxRunner>
   /// Re-resolve the timeline against the current chain and theme.
   void _sync() {
     _defaults = FxTheme.of(context);
+    final wasReduced = _reduced;
     _reduced = _reducedMotion();
+    _controller.reduced = _reduced;
     _resolved = _resolve();
     _paintOnly = _resolved.every((r) => r.effect.paintOnly);
     _controller.duration = Duration(microseconds: (_totalMs * 1000).round());
+    if (_started && wasReduced != _reduced) _onReducedMotionChanged();
+  }
+
+  /// Reduced motion was switched on or off after the chain started: settle
+  /// what is moving, or resume an endless loop.
+  void _onReducedMotionChanged() {
+    final target = _config.target;
+    final chain = _config._chain;
+    if (_reduced) {
+      _delayTimer?.cancel();
+      _controller
+        ..stop()
+        ..value = target?.clamp(0.0, 1.0) ?? 1.0;
+    } else if (target == null && chain.repeat && chain.repeatCount == null) {
+      _play();
+    }
   }
 
   List<_Resolved> _resolve() {
@@ -807,12 +885,10 @@ class _FxRunnerState extends State<_FxRunner>
       // changes (see didUpdateWidget).
       if (config.target != null) return;
       if (_reduced) {
-        // `disable` renders the child untouched (see build), so only
-        // `jumpToEnd` needs the controller parked on the final frame.
-        if (_defaults.reducedMotionBehavior ==
-            FxReducedMotionBehavior.jumpToEnd) {
-          _controller.value = 1.0;
-        }
+        // Park on the final frame. `disable` renders the child untouched
+        // (see build), but parking still reports onComplete, and shows the
+        // end state if reduced motion is switched off later.
+        _controller.value = 1.0;
         return;
       }
       if (!config._chain.repeat && !config.autoPlay) return;
@@ -829,10 +905,21 @@ class _FxRunnerState extends State<_FxRunner>
     if (!mounted) return;
     final chain = _config._chain;
     if (chain.repeat) {
-      _controller.repeat(
+      final count = chain.repeatCount;
+      final loop = _controller.repeat(
         reverse: chain.reverseOnRepeat,
-        count: chain.repeatCount,
+        count: count,
       );
+      if (count != null) {
+        // repeat(count:) stops a fraction of a frame into the next cycle, and
+        // a mirrored loop that ends on a reverse pass reports `dismissed`.
+        // Park on the true end of the last cycle (before it is painted),
+        // which also reports the completion.
+        loop.then((_) {
+          if (!mounted) return;
+          _controller.value = chain.reverseOnRepeat && count.isEven ? 0.0 : 1.0;
+        });
+      }
     } else {
       _controller.forward();
     }

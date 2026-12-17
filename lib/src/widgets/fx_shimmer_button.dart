@@ -124,8 +124,12 @@ class _FxShimmerButtonState extends State<FxShimmerButton>
                         child: AnimatedBuilder(
                           animation: _controller,
                           builder: (context, _) => Align(
+                            // A 0.25-wide band is fully outside the button
+                            // only beyond x = ±5/3, so sweep ±1.7: the sheen
+                            // enters and leaves completely (no sliver at rest
+                            // or jump when the loop wraps).
                             alignment: Alignment(
-                              _controller.value * 3 - 1.5,
+                              _controller.value * 3.4 - 1.7,
                               0,
                             ),
                             child: const FractionallySizedBox(

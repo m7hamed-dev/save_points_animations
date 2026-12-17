@@ -7,6 +7,10 @@ import 'package:flutter/widgets.dart';
 /// commands to it. Calling [dispose] here is therefore a no-op — you never
 /// leak or double-dispose by holding an [FxController].
 ///
+/// Under reduced motion (see `FxThemeData.reducedMotionBehavior`), the
+/// playback methods ([play], [forward], [resume], [restart], [reverse] and
+/// [repeat]) jump to where the motion would end instead of animating.
+///
 /// ```dart
 /// final fx = FxController();
 /// Widget build(context) => icon.animate(controller: fx).scale();

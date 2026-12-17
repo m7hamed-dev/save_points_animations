@@ -2,8 +2,11 @@
 /// staggers, triggers, scroll effects, physics, page transitions and theming.
 ///
 /// Import this instead of `save_points_animations.dart` to leave out the
-/// ready-made widget catalog and the one-call `Widget` shortcuts
-/// (`Text('Hi').fadeIn()`, …), keeping `Widget`'s namespace to `animate()`:
+/// ready-made widget classes and the one-call effect shortcuts
+/// (`Text('Hi').fadeIn()`, …). `Widget` still gains more than `animate()`:
+/// the presets (`FxPresets`), the `fx…()` wrapper methods (`FxWrap`, which
+/// build catalog widgets such as `FxShine`), gestures (`FxGestures`), tilt,
+/// scroll effects, `FxHero` and the debug helpers (`FxDebug`).
 ///
 /// ```dart
 /// import 'package:save_points_animations/core.dart';

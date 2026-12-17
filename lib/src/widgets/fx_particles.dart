@@ -40,7 +40,7 @@ class FxParticles extends StatefulWidget {
 
 class _FxParticlesState extends State<FxParticles>
     with SingleTickerProviderStateMixin, FxMotionAware {
-  late final math.Random _random = math.Random(widget.seed);
+  late math.Random _random = math.Random(widget.seed);
   late final Ticker _ticker;
   late List<_Particle> _particles;
   Duration _last = Duration.zero;
@@ -53,16 +53,36 @@ class _FxParticlesState extends State<FxParticles>
   void initState() {
     super.initState();
     _ticker = createTicker(_tick);
-    _particles = List.generate(widget.count, (_) {
-      return _Particle(
-        x: _random.nextDouble(),
-        y: _random.nextDouble(),
-        vx: (_random.nextDouble() - 0.5) * widget.speed,
-        vy: (_random.nextDouble() - 0.5) * widget.speed,
-        radius: 1 + _random.nextDouble() * widget.maxRadius,
-      );
-    });
+    _particles = List.generate(widget.count, (_) => _spawn());
     _ticker.start();
+  }
+
+  // Velocity and size are stored as unit factors and scaled by the current
+  // `speed` / `maxRadius` when used, so changing those takes effect at once.
+  _Particle _spawn() => _Particle(
+    x: _random.nextDouble(),
+    y: _random.nextDouble(),
+    vx: _random.nextDouble() - 0.5,
+    vy: _random.nextDouble() - 0.5,
+    radius: _random.nextDouble(),
+  );
+
+  @override
+  void didUpdateWidget(covariant FxParticles oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.seed != oldWidget.seed) {
+      // A new seed is a new layout.
+      _random = math.Random(widget.seed);
+      _particles = List.generate(widget.count, (_) => _spawn());
+    } else if (widget.count != oldWidget.count) {
+      // Keep the particles already on screen; add or drop the difference.
+      _particles = widget.count < _particles.length
+          ? _particles.sublist(0, math.max(0, widget.count))
+          : [
+              ..._particles,
+              for (var i = _particles.length; i < widget.count; i++) _spawn(),
+            ];
+    }
   }
 
   @override
@@ -78,9 +98,10 @@ class _FxParticlesState extends State<FxParticles>
   void _tick(Duration elapsed) {
     final dt = (elapsed - _last).inMicroseconds / 1e6;
     _last = elapsed;
+    final speed = widget.speed;
     for (final p in _particles) {
-      p.x = (p.x + p.vx * dt + 1) % 1;
-      p.y = (p.y + p.vy * dt + 1) % 1;
+      p.x = (p.x + p.vx * speed * dt + 1) % 1;
+      p.y = (p.y + p.vy * speed * dt + 1) % 1;
     }
     _frame.value++;
   }
@@ -104,6 +125,7 @@ class _FxParticlesState extends State<FxParticles>
                 painter: _ParticlePainter(
                   _particles,
                   widget.color,
+                  widget.maxRadius,
                   repaint: _frame,
                 ),
               ),
@@ -127,17 +149,26 @@ class _Particle {
 
   double x;
   double y;
+
+  /// Unit velocity in `-0.5..0.5`, scaled by `speed`.
   final double vx;
   final double vy;
+
+  /// Unit size in `0..1`, scaled by `maxRadius`.
   final double radius;
 }
 
 class _ParticlePainter extends CustomPainter {
-  _ParticlePainter(this.particles, this.color, {required Listenable repaint})
-    : super(repaint: repaint);
+  _ParticlePainter(
+    this.particles,
+    this.color,
+    this.maxRadius, {
+    required Listenable repaint,
+  }) : super(repaint: repaint);
 
   final List<_Particle> particles;
   final Color color;
+  final double maxRadius;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -145,7 +176,7 @@ class _ParticlePainter extends CustomPainter {
     for (final p in particles) {
       canvas.drawCircle(
         Offset(p.x * size.width, p.y * size.height),
-        p.radius,
+        1 + p.radius * maxRadius,
         paint,
       );
     }
@@ -153,5 +184,7 @@ class _ParticlePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ParticlePainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.particles != particles;
+      oldDelegate.color != color ||
+      oldDelegate.particles != particles ||
+      oldDelegate.maxRadius != maxRadius;
 }

@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import 'package:save_points_animations/src/core/fx_motion.dart';
+
 /// A tiny line chart that draws itself in, with an optional filled area — for
 /// dashboards, stats cards, and trends.
 ///
@@ -32,7 +34,7 @@ class FxSparkline extends StatefulWidget {
 }
 
 class _FxSparklineState extends State<FxSparkline>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, FxMotionAware {
   late final AnimationController _controller;
 
   @override
@@ -43,10 +45,21 @@ class _FxSparklineState extends State<FxSparkline>
   }
 
   @override
+  void onReduceMotionChanged(bool reduceMotion) {
+    // Reduced motion: show the whole line at once, no draw-in.
+    if (reduceMotion) _controller.value = 1;
+  }
+
+  @override
   void didUpdateWidget(covariant FxSparkline oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _controller.duration = widget.duration;
     if (!listEquals(oldWidget.values, widget.values)) {
-      _controller.forward(from: 0);
+      if (reduceMotion) {
+        _controller.value = 1;
+      } else {
+        _controller.forward(from: 0);
+      }
     }
   }
 

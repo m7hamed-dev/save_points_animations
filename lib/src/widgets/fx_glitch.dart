@@ -21,6 +21,9 @@ const List<double> _cyanMatrix = [
 /// A looping RGB-split "glitch" effect that spikes intermittently — trendy for
 /// headers, avatars, and cyberpunk/retro UIs.
 ///
+/// During a spike [child] is also built twice more as tinted copies (hidden
+/// from screen readers and pointers), so it must not contain a [GlobalKey].
+///
 /// ```dart
 /// FxGlitch(child: Text('SYSTEM', style: bigStyle));
 /// ```
@@ -96,32 +99,43 @@ class _FxGlitchState extends State<FxGlitch>
         animation: _controller,
         child: widget.child,
         builder: (context, child) {
-          // Reduced motion: render the un-split, static frame only.
-          if (reduceMotion) return child!;
-          final b = _burst(_controller.value);
+          // Reduced motion: render the un-split, static frame only. The child
+          // keeps its place in the Stack either way, so neither a burst nor a
+          // reduce-motion toggle remounts it.
+          final b = reduceMotion ? 0.0 : _burst(_controller.value);
           final dx = math.sin(_controller.value * 80) * widget.intensity * b;
           final dy = b * widget.intensity * 0.4;
           return Stack(
             children: [
               child!,
               if (b > 0.01) ...[
-                Opacity(
-                  opacity: 0.7,
-                  child: Transform.translate(
-                    offset: Offset(-dx, 0),
-                    child: ColorFiltered(
-                      colorFilter: const ColorFilter.matrix(_redMatrix),
-                      child: child,
+                // The channel copies are decoration: screen readers and taps
+                // only ever see the real child underneath.
+                IgnorePointer(
+                  child: ExcludeSemantics(
+                    child: Opacity(
+                      opacity: 0.7,
+                      child: Transform.translate(
+                        offset: Offset(-dx, 0),
+                        child: ColorFiltered(
+                          colorFilter: const ColorFilter.matrix(_redMatrix),
+                          child: child,
+                        ),
+                      ),
                     ),
                   ),
                 ),
-                Opacity(
-                  opacity: 0.7,
-                  child: Transform.translate(
-                    offset: Offset(dx, dy),
-                    child: ColorFiltered(
-                      colorFilter: const ColorFilter.matrix(_cyanMatrix),
-                      child: child,
+                IgnorePointer(
+                  child: ExcludeSemantics(
+                    child: Opacity(
+                      opacity: 0.7,
+                      child: Transform.translate(
+                        offset: Offset(dx, dy),
+                        child: ColorFiltered(
+                          colorFilter: const ColorFilter.matrix(_cyanMatrix),
+                          child: child,
+                        ),
+                      ),
                     ),
                   ),
                 ),

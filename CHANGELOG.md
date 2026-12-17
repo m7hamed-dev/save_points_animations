@@ -109,6 +109,8 @@
   child is repainted with its nearest boundary, as before.
 - `FxCountdown` rebuilds its digits when the shown second changes instead of
   on every frame. A custom `builder` still runs every frame.
+- `FxColorWheel` repaints only its selector while dragging, not the whole
+  wheel on every frame.
 
 ### Changed
 - Tests and the example app import `package:material_ui/material_ui.dart`
@@ -117,6 +119,35 @@
   only on Flutter's widgets layer and below — so apps can pair it with
   `material_ui`, `cupertino_ui` or their own design system.
   `material_ui` is a dev dependency only.
+- The package declares `flutter: ">=3.44.2"`, the first release that ships the
+  Dart 3.12.2 it already required; the README badge says 3.44.2+.
+- Presets (`success()`, `heroEntry()`, `dialog()`, `tooltip()`, `cardEntry()`,
+  `popup()`) apply their duration and curve to every effect they add, not only
+  the last one, so e.g. `tooltip()` finishes in 180 ms. Effects chained after
+  a preset are timed as before.
+- `FxCountdown` and `FxCircularCountdown` round the remaining seconds up: a
+  10-second countdown starts at "10" and shows "0" only when time is up (also
+  in the semantics label).
+- Under right-to-left text `FxAnimatedToggle` puts "on" at the left, and
+  `FxAnimatedSlider` fills from the right, with taps, drags and the arrow keys
+  mirrored, as Flutter's `Switch` and `Slider` do.
+- `FxSpeedDial` lays out `children[0]` nearest the main button, as documented
+  (it was the furthest), and keeps its actions above the button when its width
+  is bounded.
+- `FxBarChart` bars grow from zero on mount, as the README describes; values
+  change instantly under reduced motion.
+- `FxMeshGradient` and `FxPlasma` follow slightly different paths, so their
+  loops no longer jump at the seam.
+- `FxKenBurns` pans only as far as its zoom overflows the frame, so its edges
+  never show what is behind it; with the defaults there is no pan at the start
+  of a cycle.
+- `FxShimmerButton`'s sheen travels a little further, so it fully leaves the
+  button between sweeps and under reduced motion.
+- `FxTimeline` no longer stretches an entry to its dot's height, and entries
+  may contain a `LayoutBuilder`.
+- Under reduced motion `FxRotatingWords` and `FxTypeLoop` keep cycling with no
+  transition instead of showing only the first item, and
+  `FxAnimatedVisibility` hides and shows instantly.
 
 ### Fixed
 - `FxPageTransition.sharedAxisHorizontal` and `FxPageTransition.cupertino`
@@ -175,6 +206,102 @@
   reader or semantics is on. They now report `increasedValue` /
   `decreasedValue` — the value an increase/decrease would produce, clamped to
   the track and, on the range slider, to the other thumb.
+- Reduced motion now also governs triggered chains (`onTap`, `onVisible`, …)
+  and `FxController` playback, which jump to the end (or do nothing under
+  `disable`). Turning it on mid-animation settles running chains and loops at
+  their end; turning it off resumes endless loops and shows finished entrances
+  at their end state instead of their (often invisible) first frame.
+- A trigger no longer replaces the `FxController` passed to
+  `animate(controller:)`.
+- `onVisible()` / `animateOnVisible()` measured visibility against the screen
+  instead of the enclosing scroll view, so items clipped by a list (e.g. in
+  its cache extent) played before they were seen.
+- `animateOnScroll` / `FxScrollLinked` showed the start frame outside a scroll
+  view, and items that cannot scroll up to the reveal line never finished;
+  they now finish at the end of the scroll range.
+- `wipe` and `circularReveal` kept clipping (e.g. the child's shadow) after
+  finishing, and `shimmer` / `sheen` kept a mask layer at rest.
+- The blur page transition asserted with overshooting curves such as
+  `Curves.easeOutBack`.
+- A fully transparent paint-only chain (e.g. after `.fadeOut()`) stayed in the
+  semantics tree.
+- `FxPhysics.spring` could return a cached curve built for different
+  parameters (the cache keyed on a hash that collided).
+- `hoverScale` ignored new arguments on rebuild and never disposed its
+  `CurvedAnimation`.
+- `FxGradientText` / `gradientText` and `FxWavyText` / `wavyText` never
+  animated.
+- `FxCountUp` jumped when `end` changed; it now counts on from the number
+  shown.
+- `animateChars`, `FxTypewriter` and `FxScrambleText` split emoji and other
+  characters made of several code units. `FxTypewriter` now retypes a new
+  `text` and follows a new `duration`; `FxScrambleText` is read once by screen
+  readers and shows its text at once under reduced motion.
+- `FxTypeLoop` crashed when `phrases` changed and announced every keystroke to
+  screen readers; `FxRotatingWords` restarted on every parent rebuild that
+  passed an equal list. Both kept ticking on hidden routes.
+- Hangs and crashes: `FxHeartbeatLine` at zero width and `FxDotGrid` with
+  `spacing <= 0` hung; `FxRangeSlider` and `FxAnimatedSlider` narrower than
+  their thumb, `FxSegmentedControl` with no segments, the bottom bars with no
+  items, `FxPieChart` / `FxGradientBorder` / `FxGradientButton` with empty
+  `colors`, countdowns with a zero or negative duration, and looping
+  backgrounds and loaders given `Duration.zero` threw.
+- `FxFloatingField` ignored a new `controller` and could call `setState` after
+  dispose; its label now sits at the start edge in right-to-left text.
+- Effects that did not show: `FxFireworks` bursts never spread (or restarted
+  after reduced motion), `FxRipple` ripples were invisible, `FxRippleGrid`
+  ignored taps, and `FxThemeToggle`'s sun, `FxTimeline`'s connectors,
+  `FxStepProgress`'s completed connectors and `FxScrollProgress`'s fill were
+  zero-sized. `FxScrollProgress` also follows a controller attached after it
+  is built.
+- `FxCircularMenu`'s open items could not be tapped.
+- `FxKenBurns` exposed a blank strip at the frame's edges, and
+  `FxMeshGradient` / `FxPlasma` jumped once per loop.
+- `FxBadge` alignments with a zero component (`topCenter`, `centerRight`, …)
+  pinned the badge to an edge; `FxFlipClock` overrode `style.color`;
+  `FxOdometer` rolled the wrong digits when the number of digits changed;
+  `FxStepper`'s outgoing and incoming values crossed; `FxWaveProgress` showed
+  liquid at 0 and gaps at 1; `FxShinyText` without a color rested black
+  instead of using `DefaultTextStyle`; `FxImageCompare`'s reveal edge lagged
+  behind its divider.
+- Right-to-left: the indicators of `FxAnimatedNavBar`, `FxAnimatedTabBar`,
+  `FxDotNavBar`, `FxFrostedNavBar`, `FxCurvedNavBar`, `FxGooeyNavBar` and
+  `FxSegmentedControl` sat under the wrong item; `FxProgressBar`,
+  `FxScrollProgress`, `FxStepProgress` and `FxSkeletonText` filled from the
+  left; `FxMarquee` went blank for most of each cycle; `FxPillNavBar` lost its
+  icon gap; `FxSpinWheel` labels ignored the text direction and text scale.
+- `FxMagneticButton`, `FxParallaxLayers`, `FxTilt`,
+  `FxSpotlight(followPointer: true)` and `FxTiltGlareCard` measured the
+  pointer against their parent's constraints instead of their own size, e.g.
+  pinned to the top inside a list.
+- `FxColorWheel` picked a color when a scroll started on it, and `FxRipple`
+  called `onTap` on pointer-down, including presses that became scrolls.
+- `FxGooeyNavBar` snapped back before gliding when retargeted mid-animation,
+  and `FxWheelPicker` called `onChanged` for the items passed during a
+  programmatic `selectedIndex` change.
+- Arguments ignored on rebuild: `FxGlassCard.sheenDuration`; `duration` on
+  `FxMorphIcon`, `FxPieChart`, `FxColorCycle`, `FxConfetti` and `FxSparkline`;
+  `count`, `speed`, `maxRadius` and `seed` on `FxParticles`, `FxRain`,
+  `FxBubbles`, `FxSnow` and `FxStarField`; `FxCarousel.viewportFraction`.
+- `FxHeartButton` did not pop when liked from outside; `FxSwipeCards` handed a
+  card's state to the next card; `FxSlideToConfirm`'s thumb did not re-fit a
+  resized track; `FxScrollToTop` stayed hidden when the list started past
+  `threshold`; `FxSnow`, `FxStarField` and `FxBubbles` reset every particle
+  after a long pause; `FxKenBurns` and `FxGlitch` re-created their child when
+  reduced motion changed.
+- Leaks: `FxSpeedDial` created `CurvedAnimation`s on every build, and
+  `FxSlideToConfirm`, `FxSwipeToDismiss` and `FxSwipeCards` on every gesture,
+  without disposing them; `FxSpinWheelController` stayed attached to a
+  disposed wheel.
+- Reduced motion was ignored by `FxMarquee` (at runtime), `FxParallaxLayers`,
+  `FxSparkline`'s draw-in and `FxWaveDots`; `FxShine` froze mid-sweep instead
+  of parking off the child.
+- Accessibility: `FxGlitch`'s burst copies were read three times and took
+  taps; `FxImageCompare` is now a slider with increase / decrease actions;
+  `FxReactionBar` and `FxDateStrip` report the selected item; `FxCircularText`
+  has a label; `FxToast` is announced when shown; `FxScratchCard` hides its
+  covered content until scratched; `FxExpandable`'s collapsed body is no
+  longer a Tab stop.
 
 ### Documentation
 - `example/README.md`, which pub.dev shows on the Example tab, is now a
@@ -184,6 +311,15 @@
   key); a rebuild alone keeps the animation's state. The Accessibility section
   covers keyboard support, the roadmap marks it shipped, and a note says the
   snippets use Material names from `package:material_ui`.
+- Corrected docs: `FxRain` and `FxMeshGradient` pause on hidden routes (via
+  `TickerMode`), not off-screen; `FxDraggableSheet` drags by its handle only;
+  `FxSwipeToDismiss` items in a list need unique keys, as with `Dismissible`;
+  an `FxGlitch` child must not contain a `GlobalKey`; `core.dart` lists the
+  extensions it adds; the `FxWrap` docs name the parameters without a wrapper
+  counterpart; the `FxTagChips` sample compiles.
+- README: how to run the example's frame-time benchmark in profile mode
+  (`flutter drive --profile`), which now scrolls the whole demo and prints
+  build and raster percentiles.
 
 ## 0.44.0
 

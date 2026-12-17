@@ -123,7 +123,9 @@ class _FxExpandableState extends State<FxExpandable>
           SizeTransition(
             sizeFactor: _curved,
             alignment: Alignment.topCenter,
-            child: widget.body,
+            // A collapsed (or collapsing) body is clipped away: keep keyboard
+            // focus out of it.
+            child: ExcludeFocus(excluding: !_expanded, child: widget.body),
           ),
         ],
       ),

@@ -46,8 +46,25 @@ class FxCurvedNavBar extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
+          if (items.isEmpty) {
+            // Nothing to select: just the bar, without a notch or button.
+            return Align(
+              alignment: Alignment.bottomCenter,
+              child: SizedBox(
+                height: height,
+                width: double.infinity,
+                child: RepaintBoundary(
+                  child: CustomPaint(painter: _CurvedBarPainter(color: color)),
+                ),
+              ),
+            );
+          }
           final itemWidth = width / items.length;
-          final targetX = itemWidth * (currentIndex + 0.5);
+          // The Row lays items out right-to-left under RTL; the notch and the
+          // floating button are positioned in physical (left-based) pixels.
+          final rtl = Directionality.maybeOf(context) == TextDirection.rtl;
+          final slot = rtl ? items.length - 1 - currentIndex : currentIndex;
+          final targetX = itemWidth * (slot + 0.5);
           return Stack(
             clipBehavior: Clip.none,
             children: [
@@ -129,19 +146,32 @@ class FxCurvedNavBar extends StatelessWidget {
 }
 
 class _CurvedBarPainter extends CustomPainter {
-  _CurvedBarPainter({required this.color, required this.notchX});
+  _CurvedBarPainter({required this.color, this.notchX});
 
   final Color color;
-  final double notchX;
+
+  /// Center of the notch; `null` paints a plain bar.
+  final double? notchX;
 
   @override
   void paint(Canvas canvas, Size size) {
     const r = 32.0;
-    final path = Path()
-      ..moveTo(0, 0)
-      ..lineTo(notchX - r * 1.2, 0)
-      ..cubicTo(notchX - r * 0.6, 0, notchX - r * 0.9, r, notchX, r)
-      ..cubicTo(notchX + r * 0.9, r, notchX + r * 0.6, 0, notchX + r * 1.2, 0)
+    final path = Path()..moveTo(0, 0);
+    final notchX = this.notchX;
+    if (notchX != null) {
+      path
+        ..lineTo(notchX - r * 1.2, 0)
+        ..cubicTo(notchX - r * 0.6, 0, notchX - r * 0.9, r, notchX, r)
+        ..cubicTo(
+          notchX + r * 0.9,
+          r,
+          notchX + r * 0.6,
+          0,
+          notchX + r * 1.2,
+          0,
+        );
+    }
+    path
       ..lineTo(size.width, 0)
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)

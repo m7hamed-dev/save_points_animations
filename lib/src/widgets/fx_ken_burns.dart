@@ -94,16 +94,21 @@ class _FxKenBurnsState extends State<FxKenBurns>
           animation: _controller,
           child: widget.child,
           builder: (context, child) {
-            // Reduced motion: show the child as-is (no zoom or pan).
-            if (reduceMotion) return child!;
-            final t = widget.curve.transform(_controller.value);
-            final scale = 1 + (widget.maxScale - 1) * t;
+            // Reduced motion: show the child as-is (no zoom or pan). The same
+            // wrappers stay in the tree so toggling it keeps the child's state.
+            final t = reduceMotion
+                ? 0.5
+                : widget.curve.transform(_controller.value);
+            final scale = reduceMotion ? 1.0 : 1 + (widget.maxScale - 1) * t;
+            // Pan only as far as the zoom overflows the frame, so the child's
+            // edges never pull inside it and expose what is behind.
+            final limit = scale > 1 ? (scale - 1) / (2 * scale) : 0.0;
             return Transform.scale(
               scale: scale,
               child: FractionalTranslation(
                 translation: Offset(
-                  widget.panX * (t * 2 - 1),
-                  widget.panY * (t * 2 - 1),
+                  (widget.panX * (t * 2 - 1)).clamp(-limit, limit),
+                  (widget.panY * (t * 2 - 1)).clamp(-limit, limit),
                 ),
                 child: child,
               ),

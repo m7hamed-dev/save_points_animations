@@ -39,6 +39,7 @@ class FxAnimatedToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final inset = height * 0.12;
+    final rtl = Directionality.maybeOf(context) == TextDirection.rtl;
     return Semantics(
       button: true,
       enabled: true,
@@ -67,7 +68,10 @@ class FxAnimatedToggle extends StatelessWidget {
               child: AnimatedAlign(
                 duration: duration,
                 curve: Curves.easeOut,
-                alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+                // "On" sits at the end side, mirrored under RTL like Switch.
+                alignment: value == rtl
+                    ? Alignment.centerLeft
+                    : Alignment.centerRight,
                 child: Container(
                   width: height - inset * 2,
                   height: height - inset * 2,

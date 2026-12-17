@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:save_points_animations/src/builders/fx_builder.dart';
 import 'package:save_points_animations/src/controllers/fx_controller.dart';
+import 'package:save_points_animations/src/themes/fx_theme.dart';
 
 /// How a triggered animation is (re)started.
 enum FxTrigger {
@@ -121,7 +122,11 @@ class _FxTriggered extends StatefulWidget {
 }
 
 class _FxTriggeredState extends State<_FxTriggered> {
-  final FxController _controller = FxController();
+  final FxController _ownController = FxController();
+
+  /// The chain's own controller (`animate(controller:)`) when it has one, so
+  /// the trigger and the app drive the same animation.
+  FxController get _controller => widget.builder.controller ?? _ownController;
   bool _visibleCheckScheduled = false;
   Timer? _delayTimer;
 
@@ -150,9 +155,36 @@ class _FxTriggeredState extends State<_FxTriggered> {
     widget.onEvent?.call();
   }
 
+  /// How reduced motion applies here, or null when the chain plays normally
+  /// (the same policy the chain itself follows; see `FxTheme`).
+  FxReducedMotionBehavior? _reducedMotion() {
+    final theme = FxTheme.of(context);
+    if (!theme.respectReducedMotion ||
+        theme.reducedMotionBehavior == FxReducedMotionBehavior.play ||
+        !(MediaQuery.maybeDisableAnimationsOf(context) ?? false)) {
+      return null;
+    }
+    return theme.reducedMotionBehavior;
+  }
+
   /// Restart the chain, after the chain's `animate(delay:)` if it has one.
+  ///
+  /// Under reduced motion it jumps straight to the end (`jumpToEnd`) or
+  /// leaves the chain alone (`disable`).
   void _play() {
     _delayTimer?.cancel();
+    switch (_reducedMotion()) {
+      case FxReducedMotionBehavior.jumpToEnd:
+        _controller
+          ..reset()
+          ..seek(1.0);
+        return;
+      case FxReducedMotionBehavior.disable:
+        return;
+      case FxReducedMotionBehavior.play:
+      case null:
+        break;
+    }
     final delay = widget.builder.startDelay ?? Duration.zero;
     if (delay <= Duration.zero) {
       _controller.restart();
@@ -216,7 +248,18 @@ class _FxTriggeredState extends State<_FxTriggered> {
     final area = size.width * size.height;
     if (area <= 0) return;
     final bounds = box.localToGlobal(Offset.zero) & size;
-    final visible = bounds.intersect(Offset.zero & MediaQuery.sizeOf(context));
+    // What is on screen is what every enclosing viewport shows, not just
+    // whatever falls inside the screen: an item laid out in a viewport's
+    // cache extent can sit within the screen yet be clipped away.
+    var visible = bounds.intersect(Offset.zero & MediaQuery.sizeOf(context));
+    for (final position in _positions) {
+      final viewport = position.context.storageContext.findRenderObject();
+      if (viewport is RenderBox && viewport.attached && viewport.hasSize) {
+        visible = visible.intersect(
+          viewport.localToGlobal(Offset.zero) & viewport.size,
+        );
+      }
+    }
     final fraction = visible.width <= 0 || visible.height <= 0
         ? 0.0
         : (visible.width * visible.height) / area;
@@ -231,8 +274,9 @@ class _FxTriggeredState extends State<_FxTriggered> {
       }
     } else if (_shown && fraction <= 0) {
       _shown = false;
-      // Rewind while off screen so the next entry replays from the start.
-      if (!widget.once) {
+      // Rewind while off screen so the next entry replays from the start
+      // (under reduced motion it stays settled; see _play).
+      if (!widget.once && _reducedMotion() == null) {
         _delayTimer?.cancel();
         _controller.reset();
       }

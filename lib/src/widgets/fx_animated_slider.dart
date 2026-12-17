@@ -1,7 +1,18 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'package:save_points_animations/src/widgets/fx_focusable.dart';
+
+/// [fxAdjustShortcuts] for a right-to-left track, where the minimum is on the
+/// right: the horizontal arrows swap, as in Flutter's `Slider`.
+const Map<ShortcutActivator, Intent> _rtlAdjustShortcuts = {
+  SingleActivator(LogicalKeyboardKey.arrowLeft): FxAdjustIntent.increase(),
+  SingleActivator(LogicalKeyboardKey.arrowUp): FxAdjustIntent.increase(),
+  SingleActivator(LogicalKeyboardKey.arrowRight): FxAdjustIntent.decrease(),
+  SingleActivator(LogicalKeyboardKey.arrowDown): FxAdjustIntent.decrease(),
+};
 
 /// A self-contained slider with an animated thumb that grows and casts a soft
 /// glow while dragging, plus a value bubble that floats above it. It is
@@ -102,15 +113,19 @@ class _FxAnimatedSliderState extends State<FxAnimatedSlider> {
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final fraction = _fraction;
+        // Like Flutter's Slider, the track runs from the right under RTL.
+        final rtl = Directionality.maybeOf(context) == TextDirection.rtl;
+        // Distance of a touch from the track's start (min) edge.
+        double fromStart(double dx) => rtl ? width - dx : dx;
         const thumbBase = 18.0;
         final thumbSize = _dragging ? thumbBase + 8 : thumbBase;
         // The thumb's logical center sits exactly on the track point; only the
-        // painted position is clamped so it never overflows the box edges.
-        final thumbCenter = fraction * width;
-        final paintCenter = thumbCenter.clamp(
-          thumbSize / 2,
-          width - thumbSize / 2,
-        );
+        // painted position is clamped so it never overflows the box edges (on
+        // a track narrower than the thumb, it is centered).
+        final thumbCenter = fromStart(fraction * width);
+        final paintCenter = width <= thumbSize
+            ? width / 2
+            : thumbCenter.clamp(thumbSize / 2, width - thumbSize / 2);
         final label = _format(widget.value);
         return Semantics(
           slider: true,
@@ -123,7 +138,7 @@ class _FxAnimatedSliderState extends State<FxAnimatedSlider> {
           onDecrease: () => _nudge(-_step),
           child: FxFocusableControl(
             enabled: true,
-            shortcuts: fxAdjustShortcuts,
+            shortcuts: rtl ? _rtlAdjustShortcuts : fxAdjustShortcuts,
             actions: _keyActions,
             builder: (context, showFocus) => RepaintBoundary(
               child: GestureDetector(
@@ -131,8 +146,9 @@ class _FxAnimatedSliderState extends State<FxAnimatedSlider> {
                 onHorizontalDragStart: (_) => setState(() => _dragging = true),
                 onHorizontalDragEnd: (_) => setState(() => _dragging = false),
                 onHorizontalDragUpdate: (d) =>
-                    _updateFromDx(d.localPosition.dx, width),
-                onTapDown: (d) => _updateFromDx(d.localPosition.dx, width),
+                    _updateFromDx(fromStart(d.localPosition.dx), width),
+                onTapDown: (d) =>
+                    _updateFromDx(fromStart(d.localPosition.dx), width),
                 child: SizedBox(
                   height: widget.height,
                   child: Stack(
@@ -150,7 +166,9 @@ class _FxAnimatedSliderState extends State<FxAnimatedSlider> {
                       ),
                       // Active track.
                       Align(
-                        alignment: Alignment.centerLeft,
+                        alignment: rtl
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
                         child: FractionallySizedBox(
                           widthFactor: fraction,
                           child: Container(
@@ -166,7 +184,10 @@ class _FxAnimatedSliderState extends State<FxAnimatedSlider> {
                       // arrow-key changes are visible).
                       if (widget.showBubble && (_dragging || showFocus))
                         Positioned(
-                          left: (paintCenter - 18).clamp(0.0, width - 36),
+                          left: (paintCenter - 18).clamp(
+                            0.0,
+                            math.max(0.0, width - 36),
+                          ),
                           top: 0,
                           child: _Bubble(
                             color: widget.activeColor,

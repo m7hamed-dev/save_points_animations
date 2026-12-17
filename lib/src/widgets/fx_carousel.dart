@@ -28,9 +28,28 @@ class FxCarousel extends StatefulWidget {
 }
 
 class _FxCarouselState extends State<FxCarousel> {
-  late final PageController _controller = PageController(
+  late PageController _controller = PageController(
     viewportFraction: widget.viewportFraction,
   );
+
+  @override
+  void didUpdateWidget(covariant FxCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.viewportFraction != widget.viewportFraction) {
+      // A PageController's viewportFraction is fixed: swap in a new one that
+      // starts on the current page.
+      final old = _controller;
+      final page = old.hasClients
+          ? (old.page ?? old.initialPage.toDouble()).round()
+          : old.initialPage;
+      _controller = PageController(
+        initialPage: page,
+        viewportFraction: widget.viewportFraction,
+      );
+      // The PageView detaches from it during this build; dispose after.
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    }
+  }
 
   @override
   void dispose() {

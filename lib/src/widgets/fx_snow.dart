@@ -53,16 +53,32 @@ class _FxSnowState extends State<FxSnow>
   void initState() {
     super.initState();
     _ticker = createTicker(_tick);
-    _flakes = List.generate(widget.count, (_) {
-      return _Flake(
-        x: _random.nextDouble(),
-        y: _random.nextDouble(),
-        fall: widget.speed * (0.6 + _random.nextDouble() * 0.8),
-        sway: _random.nextDouble() * 2 * math.pi,
-        radius: 1 + _random.nextDouble() * widget.maxRadius,
-      );
-    });
+    _flakes = List.generate(widget.count, (_) => _spawn());
     _ticker.start();
+  }
+
+  _Flake _spawn() => _Flake(
+    x: _random.nextDouble(),
+    y: _random.nextDouble(),
+    // Relative to [FxSnow.speed], which is applied per tick so a new speed
+    // takes effect on rebuild.
+    fall: 0.6 + _random.nextDouble() * 0.8,
+    sway: _random.nextDouble() * 2 * math.pi,
+    radius: 1 + _random.nextDouble() * widget.maxRadius,
+  );
+
+  @override
+  void didUpdateWidget(covariant FxSnow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Grow or shrink the field in place, keeping the flakes already falling.
+    final count = math.max(0, widget.count);
+    if (count < _flakes.length) {
+      _flakes.removeRange(count, _flakes.length);
+    } else {
+      while (_flakes.length < count) {
+        _flakes.add(_spawn());
+      }
+    }
   }
 
   @override
@@ -76,10 +92,13 @@ class _FxSnowState extends State<FxSnow>
   }
 
   void _tick(Duration elapsed) {
-    final dt = (elapsed - _last).inMicroseconds / 1e6;
+    // Cap the step: after the ticker was muted (TickerMode off, e.g. a covered
+    // route) the first tick spans the whole pause, which would push every
+    // flake past the bottom and restart them all at the top together.
+    final dt = ((elapsed - _last).inMicroseconds / 1e6).clamp(0.0, 0.1);
     _last = elapsed;
     for (final f in _flakes) {
-      f.y += f.fall * dt;
+      f.y += widget.speed * f.fall * dt;
       f.sway += dt;
       if (f.y > 1) {
         f.y = 0;

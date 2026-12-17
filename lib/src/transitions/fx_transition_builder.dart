@@ -533,7 +533,8 @@ Widget _blur(
               imageFilter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
               child: child,
             );
-      return Opacity(opacity: t, child: content);
+      // Overshooting curves (springs, easeOutBack) push t past 1.
+      return Opacity(opacity: t.clamp(0.0, 1.0), child: content);
     },
     child: child,
   );

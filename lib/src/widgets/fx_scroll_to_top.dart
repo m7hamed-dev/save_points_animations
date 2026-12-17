@@ -44,6 +44,16 @@ class _FxScrollToTopState extends State<FxScrollToTop> {
   void initState() {
     super.initState();
     widget.controller.addListener(_onScroll);
+    _checkAfterLayout();
+  }
+
+  /// Attaching a scroll view (or restoring its offset) doesn't notify the
+  /// controller, so check once the frame is laid out: a list that is already
+  /// past [FxScrollToTop.threshold] shows the button without a scroll.
+  void _checkAfterLayout() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _onScroll();
+    });
   }
 
   @override
@@ -53,6 +63,7 @@ class _FxScrollToTopState extends State<FxScrollToTop> {
       oldWidget.controller.removeListener(_onScroll);
       widget.controller.addListener(_onScroll);
       _onScroll();
+      _checkAfterLayout();
     }
   }
 

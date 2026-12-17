@@ -71,6 +71,7 @@ class _FxRangeSliderState extends State<FxRangeSlider> {
   }
 
   double _valueAt(double dx, double width) {
+    if (width <= 0) return widget.min;
     final fraction = (dx / width).clamp(0.0, 1.0);
     return widget.min + fraction * (widget.max - widget.min);
   }
@@ -242,7 +243,12 @@ class _FxRangeSliderState extends State<FxRangeSlider> {
     String stepped(double v) =>
         (v > upper ? upper : (v < lower ? lower : v)).toStringAsFixed(2);
     return Positioned(
-      left: (fraction * width - size / 2).clamp(0.0, width - size),
+      // A track narrower than the thumb pins it to the start instead of
+      // passing clamp() an upper bound below its lower bound.
+      left: (fraction * width - size / 2).clamp(
+        0.0,
+        width > size ? width - size : 0.0,
+      ),
       child: Semantics(
         slider: true,
         value: value.toStringAsFixed(2),

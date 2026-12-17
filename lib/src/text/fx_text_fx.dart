@@ -35,6 +35,18 @@ class _FxGradientTextState extends State<FxGradientText>
     duration: widget.duration,
   );
 
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // FxMotionAware only reports reduce-motion *flips*, so start the first
+    // loop here once the flag is known.
+    if (_started) return;
+    _started = true;
+    if (!reduceMotion) _controller.repeat();
+  }
+
   @override
   void onReduceMotionChanged(bool reduceMotion) {
     if (reduceMotion) {
@@ -103,6 +115,18 @@ class _FxWavyTextState extends State<FxWavyText>
     vsync: this,
     duration: widget.duration,
   );
+
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // FxMotionAware only reports reduce-motion *flips*, so start the first
+    // loop here once the flag is known.
+    if (_started) return;
+    _started = true;
+    if (!reduceMotion) _controller.repeat();
+  }
 
   @override
   void onReduceMotionChanged(bool reduceMotion) {
@@ -181,13 +205,32 @@ class _FxScrambleTextState extends State<FxScrambleText>
   // of every animation frame.
   static const Duration _reshuffleEvery = Duration(milliseconds: 50);
   Duration _lastShuffle = Duration.zero;
-  String _rendered = '';
+
+  /// The text as user-perceived characters (an emoji is never split into
+  /// lone surrogates), and the glyph currently shown for each.
+  late List<String> _chars = widget.text.characters.toList();
+  late List<String> _rendered = _chars;
+  bool _started = false;
 
   @override
-  void initState() {
-    super.initState();
-    _rendered = widget.text;
-    _controller.forward();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    // Reduced motion: show the text, without the glyph churn.
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _controller.value = 1;
+    } else {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant FxScrambleText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text) {
+      _chars = widget.text.characters.toList();
+    }
   }
 
   @override
@@ -200,40 +243,41 @@ class _FxScrambleTextState extends State<FxScrambleText>
   // [reshuffle] is true the still-scrambled tail draws fresh random glyphs;
   // otherwise it reuses the previously-rendered glyphs so only the newly
   // locked prefix advances (keeps the reveal moving between reshuffles).
-  String _compose(int locked, {required bool reshuffle}) {
+  List<String> _compose(int locked, {required bool reshuffle}) {
     final prev = _rendered;
-    final buffer = StringBuffer();
-    for (var i = 0; i < widget.text.length; i++) {
-      if (i < locked || widget.text[i] == ' ') {
-        buffer.write(widget.text[i]);
-      } else if (!reshuffle && i < prev.length) {
-        buffer.write(prev[i]);
-      } else {
-        buffer.write(widget.glyphs[_random.nextInt(widget.glyphs.length)]);
-      }
-    }
-    return buffer.toString();
+    final glyphs = widget.glyphs.characters.toList();
+    return <String>[
+      for (var i = 0; i < _chars.length; i++)
+        if (i < locked || _chars[i] == ' ')
+          _chars[i]
+        else if (!reshuffle && i < prev.length)
+          prev[i]
+        else
+          glyphs[_random.nextInt(glyphs.length)],
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       label: widget.text,
+      // The label is the real text; the scrambled glyphs are visual only.
+      excludeSemantics: true,
       child: AnimatedBuilder(
         animation: _controller,
         builder: (context, _) {
-          final locked = (_controller.value * widget.text.length).floor();
+          final locked = (_controller.value * _chars.length).floor();
           final now = _controller.lastElapsedDuration ?? Duration.zero;
           if (_controller.value >= 1.0) {
-            _rendered = widget.text;
+            _rendered = _chars;
           } else {
             final reshuffle =
                 now - _lastShuffle >= _reshuffleEvery ||
-                _rendered.length != widget.text.length;
+                _rendered.length != _chars.length;
             if (reshuffle) _lastShuffle = now;
             _rendered = _compose(locked, reshuffle: reshuffle);
           }
-          return Text(_rendered, style: widget.style);
+          return Text(_rendered.join(), style: widget.style);
         },
       ),
     );

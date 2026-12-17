@@ -33,7 +33,11 @@ class FxAnimatedNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = items.length;
-    final alignX = n <= 1 ? 0.0 : -1 + 2 * currentIndex / (n - 1);
+    final start = n <= 1 ? 0.0 : -1 + 2 * currentIndex / (n - 1);
+    // The Row lays items out right-to-left under RTL; follow it.
+    final alignX = Directionality.maybeOf(context) == TextDirection.rtl
+        ? -start
+        : start;
     final indicator = height * 0.68;
     return Container(
       height: height,
@@ -43,25 +47,26 @@ class FxAnimatedNavBar extends StatelessWidget {
       ),
       child: Stack(
         children: [
-          AnimatedAlign(
-            alignment: Alignment(alignX, 0),
-            duration: duration,
-            curve: Curves.easeOutCubic,
-            child: FractionallySizedBox(
-              widthFactor: 1 / n,
-              heightFactor: 1,
-              child: Center(
-                child: Container(
-                  width: indicator,
-                  height: indicator,
-                  decoration: BoxDecoration(
-                    color: indicatorColor,
-                    shape: BoxShape.circle,
+          if (n > 0)
+            AnimatedAlign(
+              alignment: Alignment(alignX, 0),
+              duration: duration,
+              curve: Curves.easeOutCubic,
+              child: FractionallySizedBox(
+                widthFactor: 1 / n,
+                heightFactor: 1,
+                child: Center(
+                  child: Container(
+                    width: indicator,
+                    height: indicator,
+                    decoration: BoxDecoration(
+                      color: indicatorColor,
+                      shape: BoxShape.circle,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
           Row(
             children: [
               for (var i = 0; i < n; i++)

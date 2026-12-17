@@ -17,6 +17,9 @@ class CircularRevealEffect extends FxEffect {
 
   @override
   void apply(FxAccumulator acc, double t) {
+    // Fully revealed: no clip, so nothing outside the child (a shadow, say)
+    // stays clipped once the reveal is over.
+    if (t >= 1) return;
     acc.addWrap(
       (child) => ClipPath(
         clipper: _CircleRevealClipper(t.clamp(0.0, 1.0), center),
@@ -85,6 +88,8 @@ class WipeEffect extends FxEffect {
 
   @override
   void apply(FxAccumulator acc, double t) {
+    // Fully revealed: no clip (see CircularRevealEffect.apply).
+    if (t >= 1) return;
     acc.addWrap(
       (child) => ClipRect(
         clipper: _WipeClipper(t.clamp(0.0, 1.0), direction, fromCenter),

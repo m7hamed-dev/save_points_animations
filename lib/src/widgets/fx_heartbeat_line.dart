@@ -130,22 +130,27 @@ class _HeartbeatPainter extends CustomPainter {
         bump(0.72, 0.035, 0.26); // T
   }
 
+  // Samples across the width.
+  static const int _samples = 160;
+
   @override
   void paint(Canvas canvas, Size size) {
+    // Nothing to draw in an empty box (and a zero width would give a zero
+    // step below).
+    if (size.isEmpty) return;
     final mid = size.height / 2;
     final amp = size.height * 0.36;
     final phase = animation.value; // 0..1, one beat of travel
-    final step = size.width / 160;
 
+    // Step by sample index, not by accumulating x, so the loop always ends.
     final path = Path();
-    var started = false;
-    for (double x = 0; x <= size.width; x += step) {
-      final pos = x / size.width * beatsAcross + phase;
+    for (var i = 0; i <= _samples; i++) {
+      final x = size.width * i / _samples;
+      final pos = i / _samples * beatsAcross + phase;
       final p = pos - pos.floorToDouble();
       final y = mid - _beat(p) * amp;
-      if (!started) {
+      if (i == 0) {
         path.moveTo(x, y);
-        started = true;
       } else {
         path.lineTo(x, y);
       }

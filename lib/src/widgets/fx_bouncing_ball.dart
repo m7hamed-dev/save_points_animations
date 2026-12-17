@@ -54,7 +54,16 @@ class _FxBouncingBallState extends State<FxBouncingBall>
     // loop here once the flag is known.
     if (!_kicked) {
       _kicked = true;
-      if (!reduceMotion) _controller.repeat();
+      if (!reduceMotion) _loop();
+    }
+  }
+
+  // A zero duration has no period to repeat over: hold still instead.
+  void _loop() {
+    if (widget.duration > Duration.zero) {
+      _controller.repeat();
+    } else {
+      _controller.stop();
     }
   }
 
@@ -63,7 +72,8 @@ class _FxBouncingBallState extends State<FxBouncingBall>
     super.didUpdateWidget(oldWidget);
     if (widget.duration != oldWidget.duration) {
       _controller.duration = widget.duration;
-      if (_controller.isAnimating) _controller.repeat();
+      // A loop stopped for reduced motion stays stopped.
+      if (!reduceMotion) _loop();
     }
   }
 
@@ -74,7 +84,7 @@ class _FxBouncingBallState extends State<FxBouncingBall>
         ..stop()
         ..value = 0;
     } else {
-      _controller.repeat();
+      _loop();
     }
   }
 

@@ -47,6 +47,9 @@ class _FxPieChartState extends State<FxPieChart>
   @override
   void didUpdateWidget(covariant FxPieChart oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.duration != widget.duration) {
+      _controller.duration = widget.duration;
+    }
     if (!listEquals(oldWidget.values, widget.values)) {
       _controller.forward(from: 0);
     }
@@ -102,7 +105,8 @@ class _PiePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final total = values.fold<double>(0, (a, b) => a + b);
-    if (total <= 0) return;
+    // No colors to draw with: show nothing rather than divide by zero below.
+    if (total <= 0 || colors.isEmpty) return;
     final progress = Curves.easeOutCubic.transform(animation.value);
     final rect = (Offset.zero & size).deflate(strokeWidth / 2);
     final revealed = 2 * math.pi * progress;

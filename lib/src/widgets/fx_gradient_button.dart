@@ -97,7 +97,12 @@ class _FxGradientButtonState extends State<FxGradientButton>
 
   @override
   Widget build(BuildContext context) {
-    final loop = [...widget.colors, widget.colors.first];
+    final colors = widget.colors;
+    // With no colors there is no fill or shadow to draw (rather than a
+    // StateError from `colors.first`); the focus ring falls back to the text
+    // color.
+    final loop = colors.isEmpty ? null : [...colors, colors.first];
+    final accent = colors.isEmpty ? widget.textColor : colors.first;
     final enabled = widget.onPressed != null;
     return Semantics(
       button: true,
@@ -117,7 +122,7 @@ class _FxGradientButtonState extends State<FxGradientButton>
               duration: const Duration(milliseconds: 120),
               child: FxFocusRing(
                 visible: showFocus,
-                color: widget.colors.first,
+                color: accent,
                 borderRadius: .circular(widget.borderRadius),
                 child: AnimatedBuilder(
                   animation: _controller,
@@ -125,19 +130,23 @@ class _FxGradientButtonState extends State<FxGradientButton>
                     return DecoratedBox(
                       decoration: BoxDecoration(
                         borderRadius: .circular(widget.borderRadius),
-                        gradient: SweepGradient(
-                          colors: loop,
-                          transform: GradientRotation(
-                            _controller.value * 2 * math.pi,
-                          ),
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: widget.colors.first.withValues(alpha: 0.4),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
+                        gradient: loop == null
+                            ? null
+                            : SweepGradient(
+                                colors: loop,
+                                transform: GradientRotation(
+                                  _controller.value * 2 * math.pi,
+                                ),
+                              ),
+                        boxShadow: loop == null
+                            ? null
+                            : [
+                                BoxShadow(
+                                  color: accent.withValues(alpha: 0.4),
+                                  blurRadius: 16,
+                                  offset: const Offset(0, 6),
+                                ),
+                              ],
                       ),
                       child: child,
                     );

@@ -35,7 +35,7 @@ class FxSkeletonText extends StatelessWidget {
             padding: EdgeInsets.only(bottom: i == lines - 1 ? 0 : spacing),
             child: i == lines - 1 && lines > 1
                 ? Align(
-                    alignment: Alignment.centerLeft,
+                    alignment: AlignmentDirectional.centerStart,
                     child: FractionallySizedBox(
                       widthFactor: lastLineFraction,
                       child: _line(),

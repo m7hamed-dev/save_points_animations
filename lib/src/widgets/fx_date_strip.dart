@@ -56,44 +56,48 @@ class FxDateStrip extends StatelessWidget {
           final isSelected = _sameDay(day, selected);
           // DateTime.weekday is 1..7 (Mon..Sun).
           final label = weekdayLabels[(day.weekday - 1) % weekdayLabels.length];
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => onChanged(day),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 260),
-              curve: Curves.easeOutCubic,
-              width: 52,
-              decoration: BoxDecoration(
-                color: isSelected ? accent : const Color(0x00000000),
-                borderRadius: .circular(16),
-                border: Border.all(
-                  color: isSelected ? accent : const Color(0xFFE0E0E0),
+          return Semantics(
+            button: true,
+            selected: isSelected,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onChanged(day),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                width: 52,
+                decoration: BoxDecoration(
+                  color: isSelected ? accent : const Color(0x00000000),
+                  borderRadius: .circular(16),
+                  border: Border.all(
+                    color: isSelected ? accent : const Color(0xFFE0E0E0),
+                  ),
                 ),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: isSelected
-                          ? const Color(0xFFFFFFFF)
-                          : textColor.withValues(alpha: 0.6),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: isSelected
+                            ? const Color(0xFFFFFFFF)
+                            : textColor.withValues(alpha: 0.6),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  AnimatedDefaultTextStyle(
-                    duration: const Duration(milliseconds: 260),
-                    style: TextStyle(
-                      fontSize: isSelected ? 20 : 17,
-                      fontWeight: FontWeight.w700,
-                      color: isSelected ? const Color(0xFFFFFFFF) : textColor,
+                    const SizedBox(height: 4),
+                    AnimatedDefaultTextStyle(
+                      duration: const Duration(milliseconds: 260),
+                      style: TextStyle(
+                        fontSize: isSelected ? 20 : 17,
+                        fontWeight: FontWeight.w700,
+                        color: isSelected ? const Color(0xFFFFFFFF) : textColor,
+                      ),
+                      child: Text('${day.day}'),
                     ),
-                    child: Text('${day.day}'),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           );

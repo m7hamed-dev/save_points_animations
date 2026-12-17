@@ -49,38 +49,47 @@ class FxToast extends StatelessWidget {
           duration: duration,
           child: Padding(
             padding: margin,
-            child: GestureDetector(
-              onTap: onTap,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 14,
-                ),
-                decoration: BoxDecoration(
-                  color: background,
-                  borderRadius: .circular(14),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x33000000),
-                      blurRadius: 16,
-                      offset: Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: DefaultTextStyle.merge(
-                  style: TextStyle(
-                    color: textColor,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
+            // A live region, so screen readers announce the toast when it
+            // appears (while hidden it is fully transparent and excluded).
+            child: Semantics(
+              container: true,
+              liveRegion: visible,
+              child: GestureDetector(
+                onTap: onTap,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 14,
                   ),
-                  child: IconTheme.merge(
-                    data: IconThemeData(color: textColor, size: 20),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (icon != null) ...[icon!, const SizedBox(width: 10)],
-                        Flexible(child: child),
-                      ],
+                  decoration: BoxDecoration(
+                    color: background,
+                    borderRadius: .circular(14),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x33000000),
+                        blurRadius: 16,
+                        offset: Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: DefaultTextStyle.merge(
+                    style: TextStyle(
+                      color: textColor,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    child: IconTheme.merge(
+                      data: IconThemeData(color: textColor, size: 20),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (icon != null) ...[
+                            icon!,
+                            const SizedBox(width: 10),
+                          ],
+                          Flexible(child: child),
+                        ],
+                      ),
                     ),
                   ),
                 ),

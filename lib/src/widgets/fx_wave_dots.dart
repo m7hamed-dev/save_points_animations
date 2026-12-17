@@ -105,7 +105,9 @@ class _FxWaveDotsState extends State<FxWaveDots>
           color: widget.color,
           dotSize: widget.dotSize,
           spacing: widget.spacing,
-          amplitude: widget.amplitude,
+          // Reduced motion: rest in a flat line (a parked value of 0 would
+          // still freeze the dots at their staggered wave offsets).
+          amplitude: reduceMotion ? 0 : widget.amplitude,
         ),
       ),
     );

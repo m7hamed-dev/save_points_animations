@@ -8,6 +8,12 @@ class FxSpinWheelController {
 
   void _attach(VoidCallback spin) => _spin = spin;
 
+  /// Unhooks [spin] if it is still the attached wheel's (a newer wheel may
+  /// have attached since).
+  void _detach(VoidCallback spin) {
+    if (_spin == spin) _spin = null;
+  }
+
   /// Spin the wheel; it decelerates and lands on a random segment.
   void spin() => _spin?.call();
 }
@@ -64,7 +70,6 @@ class _FxSpinWheelState extends State<FxSpinWheel>
     super.initState();
     _controller = AnimationController(vsync: this, duration: widget.duration);
     widget.controller?._attach(_spin);
-    _buildLabels();
     _controller.addStatusListener((status) {
       if (status == AnimationStatus.completed) {
         _rotation = _to;
@@ -74,10 +79,28 @@ class _FxSpinWheelState extends State<FxSpinWheel>
     });
   }
 
+  TextDirection? _labelDirection;
+  TextScaler? _labelScaler;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Labels follow the ambient text direction and the user's text scale.
+    final direction = Directionality.maybeOf(context) ?? TextDirection.ltr;
+    final scaler =
+        MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling;
+    if (direction != _labelDirection || scaler != _labelScaler) {
+      _labelDirection = direction;
+      _labelScaler = scaler;
+      _buildLabels();
+    }
+  }
+
   @override
   void didUpdateWidget(covariant FxSpinWheel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(widget.controller, oldWidget.controller)) {
+      oldWidget.controller?._detach(_spin);
       widget.controller?._attach(_spin);
     }
     if (widget.duration != oldWidget.duration) {
@@ -105,7 +128,8 @@ class _FxSpinWheelState extends State<FxSpinWheel>
       for (final item in widget.items)
         TextPainter(
           text: TextSpan(text: item, style: widget.textStyle),
-          textDirection: TextDirection.ltr,
+          textDirection: _labelDirection ?? TextDirection.ltr,
+          textScaler: _labelScaler ?? TextScaler.noScaling,
         )..layout(),
     ];
   }
@@ -129,6 +153,8 @@ class _FxSpinWheelState extends State<FxSpinWheel>
 
   @override
   void dispose() {
+    // Otherwise a later controller.spin() would drive a disposed controller.
+    widget.controller?._detach(_spin);
     for (final p in _labels) {
       p.dispose();
     }

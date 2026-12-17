@@ -38,10 +38,13 @@ class _FxColorCycleState extends State<FxColorCycle>
     _syncPlayback();
   }
 
-  // Only cycle when there is more than one color and motion is allowed;
-  // otherwise the controller would loop uselessly.
+  // Only cycle when there is more than one color, a non-zero duration and
+  // motion is allowed; otherwise the controller would loop uselessly (or, for
+  // a zero period, assert) — it holds the current color instead.
   void _syncPlayback() {
-    if (reduceMotion || widget.colors.length < 2) {
+    if (reduceMotion ||
+        widget.colors.length < 2 ||
+        widget.duration <= Duration.zero) {
       _controller.stop();
     } else if (!_controller.isAnimating) {
       _controller.repeat();
@@ -54,7 +57,14 @@ class _FxColorCycleState extends State<FxColorCycle>
   @override
   void didUpdateWidget(covariant FxColorCycle oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.colors.length != widget.colors.length) _syncPlayback();
+    if (oldWidget.duration != widget.duration) {
+      _controller.duration = widget.duration;
+      // A running repeat keeps its old period until restarted.
+      _controller.stop();
+      _syncPlayback();
+    } else if (oldWidget.colors.length != widget.colors.length) {
+      _syncPlayback();
+    }
   }
 
   @override

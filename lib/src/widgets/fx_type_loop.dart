@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:save_points_animations/src/core/fx_motion.dart';
 
@@ -35,29 +36,39 @@ class _FxTypeLoopState extends State<FxTypeLoop> with FxMotionAware {
   int _count = 0;
   bool _deleting = false;
   int _pauseTicks = 0;
-  bool _started = false;
+  bool? _tickerEnabled;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // FxMotionAware only fires onReduceMotionChanged when the flag flips, so
-    // start the loop on first mount when motion is allowed.
-    if (!_started) {
-      _started = true;
-      if (!reduceMotion) {
-        _timer = Timer.periodic(widget.typeSpeed, (_) => _tick());
-      }
+    // Run while tickers are enabled, and pause with TickerMode (offstage
+    // routes, inactive tabs) like a ticker-driven animation would. Under
+    // reduced motion the loop keeps running; only the typing is hidden.
+    final enabled = TickerMode.valuesOf(context).enabled;
+    if (enabled != _tickerEnabled) {
+      _tickerEnabled = enabled;
+      _restart();
     }
   }
 
+  void _restart() {
+    _timer?.cancel();
+    _timer = (_tickerEnabled ?? false)
+        ? Timer.periodic(widget.typeSpeed, (_) => _tick())
+        : null;
+  }
+
   @override
-  void onReduceMotionChanged(bool reduceMotion) {
-    if (reduceMotion) {
-      _timer?.cancel();
-      _timer = null;
-    } else {
-      _timer ??= Timer.periodic(widget.typeSpeed, (_) => _tick());
+  void didUpdateWidget(covariant FxTypeLoop oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!listEquals(oldWidget.phrases, widget.phrases)) {
+      // Start over: the current phrase / position may not exist any more.
+      _phrase = 0;
+      _count = 0;
+      _deleting = false;
+      _pauseTicks = 0;
     }
+    if (oldWidget.typeSpeed != widget.typeSpeed) _restart();
   }
 
   void _tick() {
@@ -81,8 +92,10 @@ class _FxTypeLoopState extends State<FxTypeLoop> with FxMotionAware {
       if (_count > 0) {
         setState(() => _count--);
       } else {
-        _deleting = false;
-        _phrase = (_phrase + 1) % widget.phrases.length;
+        setState(() {
+          _deleting = false;
+          _phrase = (_phrase + 1) % widget.phrases.length;
+        });
       }
     }
   }
@@ -95,20 +108,18 @@ class _FxTypeLoopState extends State<FxTypeLoop> with FxMotionAware {
 
   @override
   Widget build(BuildContext context) {
-    // When motion is reduced, show the first phrase in full (no cursor churn).
-    if (reduceMotion) {
-      final full = widget.phrases.isEmpty ? '' : widget.phrases.first;
-      return Semantics(
-        liveRegion: true,
-        child: Text(full, style: widget.style),
-      );
-    }
-    final text = widget.phrases.isEmpty
-        ? ''
-        : widget.phrases[_phrase].substring(0, _count);
+    final phrase = widget.phrases.isEmpty ? '' : widget.phrases[_phrase];
+    // Reduced motion: each phrase shows in full (no typing, no cursor) and
+    // is swapped for the next instantly, on the same schedule.
+    final shown = reduceMotion
+        ? phrase
+        : '${phrase.substring(0, _count)}${widget.cursor}';
+    // Screen readers get the whole phrase, announced once per phrase rather
+    // than on every keystroke.
     return Semantics(
       liveRegion: true,
-      child: Text('$text${widget.cursor}', style: widget.style),
+      label: phrase,
+      child: ExcludeSemantics(child: Text(shown, style: widget.style)),
     );
   }
 }

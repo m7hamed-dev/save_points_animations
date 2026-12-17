@@ -11,7 +11,7 @@ import 'package:save_points_animations/src/core/fx_motion.dart';
 /// content (optionally pass a [child] to overlay) and it fills its box.
 ///
 /// Honors the platform "reduce motion" setting (it settles to a static blend)
-/// and pauses when scrolled out of view.
+/// and pauses while its route is hidden (via [TickerMode]).
 ///
 /// ```dart
 /// FxMeshGradient(
@@ -136,10 +136,11 @@ class _MeshPainter extends CustomPainter {
     canvas.drawRect(rect, Paint()..color = colors.first);
 
     for (var i = 0; i < colors.length; i++) {
-      // Each source traces its own Lissajous path across the surface.
+      // Each source traces its own closed path across the surface. Every
+      // term turns a whole number of times per cycle, so the loop is seamless.
       final phase = i * (2 * math.pi / colors.length);
       final cx = 0.5 + 0.42 * math.cos(t + phase);
-      final cy = 0.5 + 0.42 * math.sin(t * 1.3 + phase * 1.7);
+      final cy = 0.5 + 0.42 * math.sin(t + phase * 1.7);
       final center = Offset(cx * size.width, cy * size.height);
 
       if (_paints.length <= i) _paints.add(Paint());

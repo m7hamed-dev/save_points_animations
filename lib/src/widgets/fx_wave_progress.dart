@@ -150,6 +150,12 @@ class _WavePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final phase = controller.value * 2 * math.pi;
     final level = (1 - value) * size.height;
+    // Flatten the wave near empty and full, so 0 shows no liquid and 1 a
+    // completely filled box (crests / troughs would otherwise poke past).
+    final amplitude = math.max(
+      0.0,
+      math.min(waveHeight, math.min(level, size.height - level)),
+    );
     // Sample the wave in a fixed number of steps relative to width rather than
     // a hardcoded 2px stride, so wide widgets don't over-tessellate.
     const steps = 48;
@@ -160,7 +166,7 @@ class _WavePainter extends CustomPainter {
     for (var i = 0; i <= steps; i++) {
       final x = i * dx;
       final y =
-          level + math.sin(x / size.width * 2 * math.pi + phase) * waveHeight;
+          level + math.sin(x / size.width * 2 * math.pi + phase) * amplitude;
       path.lineTo(x, y);
     }
     path

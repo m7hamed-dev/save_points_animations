@@ -73,6 +73,11 @@ class _FxGlassCardState extends State<FxGlassCard>
   @override
   void didUpdateWidget(covariant FxGlassCard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.sheenDuration != oldWidget.sheenDuration) {
+      _controller.duration = widget.sheenDuration;
+      // A running repeat keeps its old period until restarted.
+      if (_controller.isAnimating) _controller.repeat();
+    }
     _syncSheen();
   }
 

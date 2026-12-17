@@ -32,7 +32,11 @@ class FxDotNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = items.length;
-    final alignX = n <= 1 ? 0.0 : -1 + 2 * currentIndex / (n - 1);
+    final start = n <= 1 ? 0.0 : -1 + 2 * currentIndex / (n - 1);
+    // The Row lays items out right-to-left under RTL; follow it.
+    final alignX = Directionality.maybeOf(context) == TextDirection.rtl
+        ? -start
+        : start;
     return Container(
       height: height,
       color: background,
@@ -67,30 +71,31 @@ class FxDotNavBar extends StatelessWidget {
                 ),
             ],
           ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 8,
-            height: 6,
-            child: AnimatedAlign(
-              alignment: Alignment(alignX, 0),
-              duration: duration,
-              curve: Curves.easeOutCubic,
-              child: FractionallySizedBox(
-                widthFactor: 1 / n,
-                child: Center(
-                  child: Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: selectedColor,
-                      shape: BoxShape.circle,
+          if (n > 0)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 8,
+              height: 6,
+              child: AnimatedAlign(
+                alignment: Alignment(alignX, 0),
+                duration: duration,
+                curve: Curves.easeOutCubic,
+                child: FractionallySizedBox(
+                  widthFactor: 1 / n,
+                  child: Center(
+                    child: Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: selectedColor,
+                        shape: BoxShape.circle,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );

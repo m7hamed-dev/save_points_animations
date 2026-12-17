@@ -34,7 +34,11 @@ class FxAnimatedTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = tabs.length;
-    final alignX = n <= 1 ? 0.0 : -1 + 2 * selectedIndex / (n - 1);
+    final start = n <= 1 ? 0.0 : -1 + 2 * selectedIndex / (n - 1);
+    // The Row lays items out right-to-left under RTL; follow it.
+    final alignX = Directionality.maybeOf(context) == TextDirection.rtl
+        ? -start
+        : start;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -75,21 +79,22 @@ class FxAnimatedTabBar extends StatelessWidget {
           height: indicatorHeight,
           child: Stack(
             children: [
-              AnimatedAlign(
-                alignment: Alignment(alignX, 0),
-                duration: duration,
-                curve: Curves.easeOutCubic,
-                child: FractionallySizedBox(
-                  widthFactor: 1 / n,
-                  heightFactor: 1,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: color,
-                      borderRadius: .circular(indicatorHeight),
+              if (n > 0)
+                AnimatedAlign(
+                  alignment: Alignment(alignX, 0),
+                  duration: duration,
+                  curve: Curves.easeOutCubic,
+                  child: FractionallySizedBox(
+                    widthFactor: 1 / n,
+                    heightFactor: 1,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: color,
+                        borderRadius: .circular(indicatorHeight),
+                      ),
                     ),
                   ),
                 ),
-              ),
             ],
           ),
         ),

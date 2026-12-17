@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:save_points_animations/src/effects/fx_effect.dart';
 
@@ -7,7 +9,9 @@ import 'package:save_points_animations/src/effects/fx_effect.dart';
 /// Progress runs `0 → 1` as the widget scrolls up from the bottom of the
 /// viewport until it reaches [revealFraction] of the way up (default 60%),
 /// then holds at 1. Effects animate from their begin toward their end state as
-/// the item comes into view.
+/// the item comes into view. An item that can't scroll that far (near the end
+/// of the content) completes at the end of the scroll range instead, and one
+/// outside any scroll view shows its end state.
 ///
 /// ```dart
 /// FxScrollLinked(
@@ -52,20 +56,37 @@ class _FxScrollLinkedState extends State<FxScrollLinked> {
       _position = newPosition?..addListener(_onScroll);
       WidgetsBinding.instance.addPostFrameCallback((_) => _onScroll());
     }
+    // Nothing will ever scroll it: show the end state.
+    if (newPosition == null) _progress = 1;
   }
 
   void _onScroll() {
     if (!mounted) return;
+    final position = _position;
     final box = context.findRenderObject() as RenderBox?;
     final viewport =
-        _position?.context.storageContext.findRenderObject() as RenderBox?;
-    if (box == null || viewport == null || !box.hasSize || !viewport.hasSize) {
+        position?.context.storageContext.findRenderObject() as RenderBox?;
+    if (position == null ||
+        box == null ||
+        viewport == null ||
+        !box.hasSize ||
+        !viewport.hasSize) {
       return;
     }
     final itemTop = box.localToGlobal(Offset.zero, ancestor: viewport).dy;
     final vpHeight = viewport.size.height;
-    final travel = vpHeight * widget.revealFraction;
-    final raw = travel <= 0 ? 1.0 : (vpHeight - itemTop) / travel;
+    // Complete at the reveal line, or — for an item that can't scroll up
+    // that far, such as the last ones in a list — at the end of the range.
+    var endTop = vpHeight * (1 - widget.revealFraction);
+    if (position.hasContentDimensions && position.hasPixels) {
+      final remaining = math.max(
+        0.0,
+        position.maxScrollExtent - position.pixels,
+      );
+      endTop = math.max(endTop, itemTop - remaining);
+    }
+    final span = vpHeight - endTop;
+    final raw = span <= 0 ? 1.0 : (vpHeight - itemTop) / span;
     final next = raw.clamp(0.0, 1.0);
     if (next != _progress) setState(() => _progress = next);
   }

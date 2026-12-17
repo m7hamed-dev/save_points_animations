@@ -118,10 +118,12 @@ class _PlasmaPainter extends CustomPainter {
 
   final Paint _paint = Paint();
 
+  // Every time term turns a whole number of times per cycle, so the end of
+  // one loop matches the start of the next.
   double _plasma(double u, double v, double time) {
     final a = math.sin(u * 3 + time);
-    final b = math.sin(v * 4 - time * 0.8);
-    final c = math.sin((u + v) * 2.5 + time * 0.6);
+    final b = math.sin(v * 4 - time);
+    final c = math.sin((u + v) * 2.5 + time);
     final dx = u - 0.5, dy = v - 0.5;
     final d = math.sin(math.sqrt(dx * dx + dy * dy) * 8 - time);
     return (a + b + c + d) / 8 + 0.5; // → 0..1

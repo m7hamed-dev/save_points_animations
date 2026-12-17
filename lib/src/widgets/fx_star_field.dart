@@ -65,6 +65,20 @@ class _FxStarFieldState extends State<FxStarField>
     }
   }
 
+  @override
+  void didUpdateWidget(covariant FxStarField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Grow or shrink the field in place, keeping the stars already flying.
+    final count = math.max(0, widget.count);
+    if (count < _stars.length) {
+      _stars.removeRange(count, _stars.length);
+    } else {
+      while (_stars.length < count) {
+        _stars.add(_spawn());
+      }
+    }
+  }
+
   _Star _spawn() => _Star(
     x: _random.nextDouble() * 2 - 1,
     y: _random.nextDouble() * 2 - 1,
@@ -72,7 +86,10 @@ class _FxStarFieldState extends State<FxStarField>
   );
 
   void _tick(Duration elapsed) {
-    final dt = (elapsed - _last).inMicroseconds / 1e6;
+    // Cap the step: after the ticker was muted (TickerMode off, e.g. a covered
+    // route) the first tick spans the whole pause, which would push every
+    // star past the camera and reset them all to full depth together.
+    final dt = ((elapsed - _last).inMicroseconds / 1e6).clamp(0.0, 0.1);
     _last = elapsed;
     for (final s in _stars) {
       s.z -= widget.speed * dt;

@@ -6,11 +6,18 @@ import 'package:flutter/widgets.dart';
 /// away when past [threshold] (or with enough velocity), and springs back
 /// otherwise.
 ///
+/// In a list, give each item a unique [key] (as with `Dismissible`). The
+/// dismissed item stays swiped off-screen until the parent removes it; without
+/// keys Flutter reuses its state for the item that takes its place, which then
+/// appears already swiped away.
+///
 /// ```dart
-/// FxSwipeToDismiss(
-///   onDismissed: () => removeItem(),
-///   child: const Card(child: ListTile(title: Text('Swipe me away'))),
-/// );
+/// for (final item in items)
+///   FxSwipeToDismiss(
+///     key: ValueKey(item.id),
+///     onDismissed: () => setState(() => items.remove(item)),
+///     child: Card(child: ListTile(title: Text(item.title))),
+///   ),
 /// ```
 class FxSwipeToDismiss extends StatefulWidget {
   const FxSwipeToDismiss({
@@ -55,6 +62,7 @@ class _FxSwipeToDismissState extends State<FxSwipeToDismiss>
 
   void _onUpdate(DragUpdateDetails details) {
     _controller.stop();
+    _unfollow();
     _drag.value += details.primaryDelta ?? 0;
   }
 
@@ -77,16 +85,33 @@ class _FxSwipeToDismissState extends State<FxSwipeToDismiss>
     }
   }
 
+  /// The listener moving [_drag] for the animation in flight, if any. An
+  /// interrupted animation never completes, so it is removed explicitly.
+  VoidCallback? _follow;
+
+  void _unfollow() {
+    final follow = _follow;
+    if (follow == null) return;
+    _controller.removeListener(follow);
+    _follow = null;
+  }
+
   void _animateTo(double target, {VoidCallback? onDone}) {
-    final tween = Tween<double>(begin: _drag.value, end: target);
-    final anim = tween.animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
+    _unfollow();
+    // A chained CurveTween (unlike a CurvedAnimation) registers nothing on
+    // the controller that would need disposing.
+    final anim = _controller.drive(
+      Tween<double>(
+        begin: _drag.value,
+        end: target,
+      ).chain(CurveTween(curve: Curves.easeOut)),
     );
     void listener() => _drag.value = anim.value;
-    anim.addListener(listener);
+    _follow = listener;
+    _controller.addListener(listener);
     unawaited(
       _controller.forward(from: 0).whenComplete(() {
-        anim.removeListener(listener);
+        if (_follow == listener) _unfollow();
         onDone?.call();
       }),
     );

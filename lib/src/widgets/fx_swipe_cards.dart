@@ -55,6 +55,7 @@ class _FxSwipeCardsState extends State<FxSwipeCards>
 
   void _update(DragUpdateDetails d) {
     _controller.stop();
+    _unfollow();
     _drag.value += d.delta;
   }
 
@@ -79,16 +80,33 @@ class _FxSwipeCardsState extends State<FxSwipeCards>
     }
   }
 
+  /// The listener moving [_drag] for the animation in flight, if any. An
+  /// interrupted animation never completes, so it is removed explicitly.
+  VoidCallback? _follow;
+
+  void _unfollow() {
+    final follow = _follow;
+    if (follow == null) return;
+    _controller.removeListener(follow);
+    _follow = null;
+  }
+
   void _animateTo(Offset target, {VoidCallback? onDone}) {
-    final anim = Tween<Offset>(
-      begin: _drag.value,
-      end: target,
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
+    _unfollow();
+    // A chained CurveTween (unlike a CurvedAnimation) registers nothing on
+    // the controller that would need disposing.
+    final anim = _controller.drive(
+      Tween<Offset>(
+        begin: _drag.value,
+        end: target,
+      ).chain(CurveTween(curve: Curves.easeOut)),
+    );
     void listener() => _drag.value = anim.value;
-    anim.addListener(listener);
+    _follow = listener;
+    _controller.addListener(listener);
     unawaited(
       _controller.forward(from: 0).whenComplete(() {
-        anim.removeListener(listener);
+        if (_follow == listener) _unfollow();
         onDone?.call();
       }),
     );
@@ -108,40 +126,38 @@ class _FxSwipeCardsState extends State<FxSwipeCards>
         builder: (context, constraints) {
           _width = constraints.maxWidth.isFinite ? constraints.maxWidth : 300;
 
-          final nextCard = _top + 1 < widget.cards.length
-              ? widget.cards[_top + 1]
-              : null;
-          final topCard = _top < widget.cards.length
-              ? widget.cards[_top]
-              : null;
+          final hasNext = _top + 1 < widget.cards.length;
+          final hasTop = _top < widget.cards.length;
 
           return ValueListenableBuilder<Offset>(
             valueListenable: _drag,
             builder: (context, drag, _) {
-              final children = <Widget>[];
-
-              if (nextCard != null) {
-                final t = (drag.dx.abs() / _width).clamp(0.0, 1.0);
-                children.add(
-                  Transform.scale(scale: 0.92 + 0.08 * t, child: nextCard),
-                );
-              }
-
-              if (topCard != null) {
-                children.add(
-                  Transform.translate(
-                    offset: drag,
-                    child: Transform.rotate(
-                      angle: drag.dx / _width * 0.3,
+              final t = (drag.dx.abs() / _width).clamp(0.0, 1.0);
+              // Every card gets the same wrapper, keyed by its index, so a
+              // card keeps its State (and element) when it is promoted from
+              // "next" to "top" instead of inheriting the swiped card's.
+              Widget card(int index, {required bool top}) => KeyedSubtree(
+                key: ValueKey<int>(index),
+                child: Transform.translate(
+                  offset: top ? drag : Offset.zero,
+                  child: Transform.rotate(
+                    angle: top ? drag.dx / _width * 0.3 : 0,
+                    child: Transform.scale(
+                      scale: top ? 1 : 0.92 + 0.08 * t,
                       child: GestureDetector(
-                        onPanUpdate: _update,
-                        onPanEnd: _end,
-                        child: topCard,
+                        onPanUpdate: top ? _update : null,
+                        onPanEnd: top ? _end : null,
+                        child: widget.cards[index],
                       ),
                     ),
                   ),
-                );
-              }
+                ),
+              );
+
+              final children = <Widget>[
+                if (hasNext) card(_top + 1, top: false),
+                if (hasTop) card(_top, top: true),
+              ];
 
               return Stack(alignment: Alignment.center, children: children);
             },

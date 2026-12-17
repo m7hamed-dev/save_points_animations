@@ -8,8 +8,9 @@ import 'package:save_points_animations/src/core/fx_motion.dart';
 /// `FxSnow` (slow, swaying flakes), drops here are thin lines that fall quickly
 /// at an angle.
 ///
-/// Honors "reduce motion" (the rain freezes), pauses off-screen, and repaints
-/// in isolation. Pass a [seed] for a reproducible layout.
+/// Honors "reduce motion" (the rain freezes), pauses while its route is hidden
+/// (via [TickerMode]), and repaints in isolation. Pass a [seed] for a
+/// reproducible layout.
 ///
 /// ```dart
 /// FxRain(child: const ColoredBox(color: Color(0xFF10131A)));
@@ -49,7 +50,7 @@ class FxRain extends StatefulWidget {
 
 class _FxRainState extends State<FxRain>
     with SingleTickerProviderStateMixin, FxMotionAware {
-  late final math.Random _random = math.Random(widget.seed);
+  late math.Random _random = math.Random(widget.seed);
   late final Ticker _ticker;
   late List<_Drop> _drops;
   Duration _last = Duration.zero;
@@ -63,12 +64,33 @@ class _FxRainState extends State<FxRain>
     _ticker.start();
   }
 
+  // `fall` is a unit factor scaled by the current `speed` each tick, so
+  // changing `speed` takes effect at once.
   _Drop _spawn(double y) => _Drop(
     x: _random.nextDouble(),
     y: y,
-    fall: widget.speed * (0.7 + _random.nextDouble() * 0.6),
+    fall: 0.7 + _random.nextDouble() * 0.6,
     length: 0.05 + _random.nextDouble() * 0.08,
   );
+
+  @override
+  void didUpdateWidget(covariant FxRain oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.seed != oldWidget.seed) {
+      // A new seed is a new layout.
+      _random = math.Random(widget.seed);
+      _drops = List.generate(widget.count, (_) => _spawn(_random.nextDouble()));
+    } else if (widget.count != oldWidget.count) {
+      // Keep the drops already falling; add or drop the difference.
+      _drops = widget.count < _drops.length
+          ? _drops.sublist(0, math.max(0, widget.count))
+          : [
+              ..._drops,
+              for (var i = _drops.length; i < widget.count; i++)
+                _spawn(_random.nextDouble()),
+            ];
+    }
+  }
 
   @override
   void onReduceMotionChanged(bool reduce) {
@@ -83,9 +105,11 @@ class _FxRainState extends State<FxRain>
   void _tick(Duration elapsed) {
     final dt = (elapsed - _last).inMicroseconds / 1e6;
     _last = elapsed;
+    final speed = widget.speed;
     for (final d in _drops) {
-      d.y += d.fall * dt;
-      d.x += d.fall * widget.slant * dt;
+      final fall = d.fall * speed;
+      d.y += fall * dt;
+      d.x += fall * widget.slant * dt;
       if (d.y > 1) {
         d
           ..y = -d.length
@@ -138,6 +162,8 @@ class _Drop {
 
   double x;
   double y;
+
+  /// Unit fall speed in `0.7..1.3`, scaled by `speed`.
   final double fall;
   final double length;
 }

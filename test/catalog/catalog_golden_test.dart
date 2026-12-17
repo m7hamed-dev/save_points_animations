@@ -35,24 +35,6 @@ const Key _kBoundary = ValueKey('catalog-golden-boundary');
 // Goldens that would only bake in a known rendering bug are skipped; each bug
 // has a matching (skipped) behavior test in catalog_interaction_test.dart.
 // Un-skip and regenerate once the widget is fixed.
-const _kFireworksBug =
-    'BUG FxFireworks: bursts never expand. The painter receives `now` at build '
-    'time, but `_tick` only bumps the `_frame` repaint notifier (no rebuild), '
-    'so every repaint sees now == 0 and each burst is drawn as one static dot '
-    'at its origin until it expires.';
-const _kRippleBug =
-    'BUG FxRipple: the ripple is never visible. The painter receives '
-    '`elapsed` at build time and ticks only bump `_frame` (no rebuild), so '
-    'progress stays 0 and every ripple is drawn with radius 0.';
-const _kRippleGridBug =
-    'BUG FxRippleGrid: tapping never starts a ripple. `_tap` sets `_center` / '
-    '`_maxRadius` without setState, so the painter keeps `center == null` '
-    '(energy 0) and only the idle grid is ever painted.';
-const _kScrollProgressBug =
-    'BUG FxScrollProgress: the progress fill is invisible. The fill is a '
-    'child-less ColoredBox inside Align > FractionallySizedBox; Align loosens '
-    'the height constraint, so the fill lays out 0px tall at any scroll offset.';
-
 /// Every widget class that has a golden registered below; checked against the
 /// library's exports by the "covers every exported widget" test.
 final Set<String> _covered = <String>{};
@@ -566,9 +548,9 @@ void main() {
         tester,
         file: file,
         size: const Size(160, 200),
-        // Staged like a FAB (`Positioned` with unbounded width). Under bounded
-        // loose width the actions mis-align — see the interaction test
-        // "FxSpeedDial actions stack above the main button".
+        // Staged like a FAB (`Positioned` with unbounded width). Bounded
+        // width is covered by the interaction test "FxSpeedDial actions stack
+        // above the main button".
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -615,10 +597,7 @@ void main() {
         },
       );
     });
-    _goldenWith(c, 'FxScrollProgress', skip: _kScrollProgressBug, (
-      tester,
-      file,
-    ) async {
+    _goldenWith(c, 'FxScrollProgress', (tester, file) async {
       final controller = ScrollController();
       addTearDown(controller.dispose);
       await _capture(
@@ -904,7 +883,7 @@ void main() {
     _golden(c, 'FxPlasma', () => fill(const FxPlasma(resolution: 20)));
     _golden(c, 'FxBlob', () => const FxBlob());
     _golden(c, 'FxDotGrid', () => fill(const FxDotGrid()));
-    _goldenWith(c, 'FxRippleGrid', skip: _kRippleGridBug, (tester, file) async {
+    _goldenWith(c, 'FxRippleGrid', (tester, file) async {
       await _capture(
         tester,
         file: file,
@@ -964,7 +943,6 @@ void main() {
       'FxFireworks',
       () => fill(const FxFireworks(seed: 7)),
       background: kCatalogDark,
-      skip: _kFireworksBug,
     );
     _golden(
       c,
@@ -1090,7 +1068,7 @@ void main() {
         ),
       ),
     );
-    _goldenWith(c, 'FxRipple', skip: _kRippleBug, (tester, file) async {
+    _goldenWith(c, 'FxRipple', (tester, file) async {
       await _capture(
         tester,
         file: file,

@@ -1100,22 +1100,14 @@ void main() {
       expect(first.direction.abs(), closeTo(math.pi, 1e-3));
     });
 
-    catalogTestWidgets(
-      'fanned-out children receive taps',
-      (tester) async {
-        final tapped = await pumpMenu(tester);
-        await tester.tap(find.byType(CatalogGlyph));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('M1'), warnIfMissed: false);
-        await tester.pump();
-        expect(tapped, [1]);
-      },
-      skip:
-          'BUG FxCircularMenu: open items are unreachable. They are moved '
-          'with Transform.translate outside the Stack (Clip.none), whose '
-          'size is only the main button, and a Stack only hit-tests inside '
-          'its own bounds, so taps on the fanned-out children never land.',
-    );
+    catalogTestWidgets('fanned-out children receive taps', (tester) async {
+      final tapped = await pumpMenu(tester);
+      await tester.tap(find.byType(CatalogGlyph));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('M1'), warnIfMissed: false);
+      await tester.pump();
+      expect(tapped, [1]);
+    });
   });
 
   group('FxSpeedDial', () {
@@ -1186,10 +1178,6 @@ void main() {
         final d1 = (tester.getCenter(find.text('S1')) - main).distance;
         expect(d0, lessThan(d1));
       },
-      skip:
-          'BUG FxSpeedDial: `children` is documented as "ordered '
-          'nearest-to-main first", but the Column lays children[0] out at the '
-          'top, i.e. furthest from the main button.',
     );
 
     catalogTestWidgets(
@@ -1202,13 +1190,6 @@ void main() {
         final action = tester.getRect(find.text('S0'));
         expect((action.center.dx - main.center.dx).abs(), lessThan(28));
       },
-      skip:
-          'BUG FxSpeedDial: with bounded loose width (Center, Align, a FAB '
-          'slot) each action is wrapped in a SizeTransition whose Align has '
-          'widthFactor null, so it expands to the full available width and '
-          'start-aligns the action — actions render at the far left instead '
-          'of above the main button. Only works when width is unbounded '
-          '(e.g. Positioned without left).',
     );
   });
 
@@ -1294,18 +1275,12 @@ void main() {
       expect(tester.getSize(fillBox()).width, closeTo(300, 0.5));
     });
 
-    catalogTestWidgets(
-      'FxScrollProgress fill is as tall as the bar',
-      (tester) async {
-        await pumpProgress(tester, barFirst: false);
-        expect(tester.getSize(fillBox()).height, 4);
-      },
-      skip:
-          'BUG FxScrollProgress: the fill is invisible. It is a child-less '
-          'ColoredBox inside Align > FractionallySizedBox(widthFactor); Align '
-          'loosens the height constraint, so the fill lays out 0px tall at '
-          'every scroll offset (the golden is skipped for the same reason).',
-    );
+    catalogTestWidgets('FxScrollProgress fill is as tall as the bar', (
+      tester,
+    ) async {
+      await pumpProgress(tester, barFirst: false);
+      expect(tester.getSize(fillBox()).height, 4);
+    });
 
     catalogTestWidgets(
       'FxScrollProgress tracks a controller attached after the bar is built',
@@ -1313,12 +1288,6 @@ void main() {
         await pumpProgress(tester, barFirst: true);
         expect(tester.getSize(fillBox()).width, closeTo(150, 0.5));
       },
-      skip:
-          'BUG FxScrollProgress: if the bar builds before its scrollable (e.g. '
-          'a progress bar above the list), `controller.hasClients` is false in '
-          'didChangeDependencies, `_position` stays null, and nothing retries: '
-          'the bar never moves. It should listen to the controller (or retry '
-          'post-frame) instead of resolving the position once.',
     );
   });
 
@@ -1479,36 +1448,26 @@ void main() {
       bool Function(double radius) test,
     ) => method == #drawCircle && test(args[1] as double);
 
-    catalogTestWidgets(
-      'FxRipple draws a growing ripple after a tap',
-      (tester) async {
-        await _pump(
-          tester,
-          const FxRipple(
-            onTap: _noop,
-            child: SizedBox(width: 160, height: 100),
+    catalogTestWidgets('FxRipple draws a growing ripple after a tap', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const FxRipple(onTap: _noop, child: SizedBox(width: 160, height: 100)),
+      );
+      await tester.tap(find.byType(FxRipple));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        tester.renderObject(
+          find.descendant(
+            of: find.byType(FxRipple),
+            matching: find.byType(CustomPaint),
           ),
-        );
-        await tester.tap(find.byType(FxRipple));
-        await tester.pump(const Duration(milliseconds: 100));
-        await tester.pump(const Duration(milliseconds: 100));
-        expect(
-          tester.renderObject(
-            find.descendant(
-              of: find.byType(FxRipple),
-              matching: find.byType(CustomPaint),
-            ),
-          ),
-          paints..something((m, a) => circleWhere(m, a, (r) => r > 1)),
-        );
-      },
-      skip:
-          'BUG FxRipple: the ripple is never visible. `_RipplePainter` gets '
-          '`elapsed` at build time; ticks only bump the `_frame` repaint '
-          'notifier (no rebuild), so progress stays 0 and every ripple is '
-          'drawn with radius 0. (The ticker also restarts from 0 on each '
-          'start, while new ripples record the previous run\'s `_elapsed`.)',
-    );
+        ),
+        paints..something((m, a) => circleWhere(m, a, (r) => r > 1)),
+      );
+    });
 
     catalogTestWidgets(
       'FxRippleGrid enlarges dots on the wave front after a tap',
@@ -1531,40 +1490,30 @@ void main() {
           paints..something((m, a) => circleWhere(m, a, (r) => r > 2.6)),
         );
       },
-      skip:
-          'BUG FxRippleGrid: tapping never starts a ripple. `_tap` assigns '
-          '`_center` / `_maxRadius` without setState, so the painter (built '
-          'once with center == null) keeps energy 0 and draws only idle dots.',
     );
 
-    catalogTestWidgets(
-      'FxFireworks sparks spread and shrink as a burst ages',
-      (tester) async {
-        await _pump(
-          tester,
-          const SizedBox(width: 200, height: 200, child: FxFireworks(seed: 1)),
-        );
-        // First burst spawns at ~850ms; look ~300ms into it.
-        for (var i = 0; i < 24; i++) {
-          await tester.pump(const Duration(milliseconds: 50));
-        }
-        expect(
-          tester.renderObject(
-            find.descendant(
-              of: find.byType(FxFireworks),
-              matching: find.byType(CustomPaint),
-            ),
+    catalogTestWidgets('FxFireworks sparks spread and shrink as a burst ages', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const SizedBox(width: 200, height: 200, child: FxFireworks(seed: 1)),
+      );
+      // First burst spawns at ~850ms; look ~300ms into it.
+      for (var i = 0; i < 24; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(
+        tester.renderObject(
+          find.descendant(
+            of: find.byType(FxFireworks),
+            matching: find.byType(CustomPaint),
           ),
-          // A fresh spark has radius 2.2 and shrinks to 0 over its life.
-          paints..something((m, a) => circleWhere(m, a, (r) => r < 2.1)),
-        );
-      },
-      skip:
-          'BUG FxFireworks: bursts never expand. `_FireworksPainter` gets '
-          '`now` at build time; `_tick` only bumps `_frame` (no rebuild), so '
-          'every repaint sees now == 0 and each burst is a single static dot '
-          'at its origin (radius 2.2) until it expires.',
-    );
+        ),
+        // A fresh spark has radius 2.2 and shrinks to 0 over its life.
+        paints..something((m, a) => circleWhere(m, a, (r) => r < 2.1)),
+      );
+    });
   });
 
   group('FxSpinWheel', () {
@@ -1610,12 +1559,6 @@ void main() {
         await tester.pumpWidget(const SizedBox());
         expect(controller.spin, returnsNormally);
       },
-      skip:
-          'BUG FxSpinWheelController: never detached. The wheel attaches '
-          '`_spin` in initState but has no detach in dispose (unlike '
-          'FxFlipCardController / FxSlideToConfirmController), so spin() on '
-          'a disposed wheel calls forward() on a disposed AnimationController '
-          'and throws.',
     );
   });
 }

@@ -100,7 +100,11 @@ class FxThemeToggle extends StatelessWidget {
                         child: FadeTransition(opacity: animation, child: child),
                       ),
                 child: isDark
-                    ? const _Moon(key: ValueKey('moon'))
+                    ? _Moon(
+                        key: const ValueKey('moon'),
+                        size: thumbSize,
+                        shadowColor: nightColor,
+                      )
                     : const _Sun(key: ValueKey('sun')),
               ),
             ),
@@ -116,22 +120,35 @@ class _Sun extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const DecoratedBox(
-      decoration: BoxDecoration(
-        color: Color(0xFFFFD54F),
-        shape: BoxShape.circle,
-        boxShadow: [BoxShadow(color: Color(0x88FFD54F), blurRadius: 8)],
+    // Fill the thumb: the AnimatedSwitcher's Stack loosens the constraints,
+    // and a childless DecoratedBox would otherwise shrink to nothing.
+    return const SizedBox.expand(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Color(0xFFFFD54F),
+          shape: BoxShape.circle,
+          boxShadow: [BoxShadow(color: Color(0x88FFD54F), blurRadius: 8)],
+        ),
       ),
     );
   }
 }
 
 class _Moon extends StatelessWidget {
-  const _Moon({super.key});
+  const _Moon({super.key, required this.size, required this.shadowColor});
+
+  /// The thumb's diameter; the cut-out keeps its proportions (22 / 28 at the
+  /// default 36 px toggle height).
+  final double size;
+
+  /// The night track color, so the cut-out reads as part of the sky.
+  final Color shadowColor;
 
   @override
   Widget build(BuildContext context) {
     // A crescent: a light disc with an offset dark disc cut over it.
+    final inset = -size * 3 / 28;
+    final cut = size * 22 / 28;
     return Stack(
       children: [
         const Positioned.fill(
@@ -143,13 +160,13 @@ class _Moon extends StatelessWidget {
           ),
         ),
         Positioned(
-          right: -3,
-          top: -3,
+          right: inset,
+          top: inset,
           child: Container(
-            width: 22,
-            height: 22,
-            decoration: const BoxDecoration(
-              color: Color(0xFF283593),
+            width: cut,
+            height: cut,
+            decoration: BoxDecoration(
+              color: shadowColor,
               shape: BoxShape.circle,
             ),
           ),

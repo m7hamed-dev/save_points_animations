@@ -84,7 +84,8 @@ class FxPillNavBar extends StatelessWidget {
                 curve: Curves.easeOut,
                 child: selected
                     ? Padding(
-                        padding: const EdgeInsets.only(left: 8),
+                        // Between icon and label in either text direction.
+                        padding: const EdgeInsetsDirectional.only(start: 8),
                         child: Text(
                           items[index].label,
                           style: TextStyle(

@@ -1,8 +1,10 @@
 import 'package:flutter/widgets.dart';
 
 /// A lightweight draggable bottom sheet that snaps between a list of height
-/// [snapSizes] (as fractions of the available height). Drag the handle or the
-/// body to move it; on release it springs to the nearest snap point.
+/// [snapSizes] (as fractions of the available height). Drag the handle at the
+/// top to move it; on release it springs to the nearest snap point. The body
+/// ([child]) does not drag the sheet, so it can hold its own scrollable or
+/// gesture-driven content.
 ///
 /// Place it as the top child of a `Stack` that fills the screen.
 ///

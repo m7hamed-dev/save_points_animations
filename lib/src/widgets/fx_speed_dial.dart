@@ -71,22 +71,27 @@ class _FxSpeedDialState extends State<FxSpeedDial>
   Animation<double> _staggered(int indexFromBottom) {
     final n = widget.children.length;
     final start = n <= 1 ? 0.0 : (indexFromBottom / n) * 0.5;
-    return CurvedAnimation(
-      parent: _controller,
-      curve: Interval(start, 1, curve: Curves.easeOutBack),
+    // A CurveTween-driven animation (unlike a CurvedAnimation, which would
+    // have to be disposed) is safe to recreate on every build.
+    return _controller.drive(
+      CurveTween(curve: Interval(start, 1, curve: Curves.easeOutBack)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final items = <Widget>[];
-    for (var i = 0; i < widget.children.length; i++) {
-      // Top item is furthest from the main button -> largest stagger.
-      final fromBottom = widget.children.length - 1 - i;
-      final anim = _staggered(fromBottom);
+    // children[0] is nearest the main button, i.e. laid out last (lowest) in
+    // the Column; the furthest (top) item gets the largest stagger.
+    for (var i = widget.children.length - 1; i >= 0; i--) {
+      final anim = _staggered(i);
       items.add(
         SizeTransition(
           sizeFactor: anim,
+          // Size to the action's own width, so under bounded width (Center,
+          // a FAB slot) it stays end-aligned above the main button instead of
+          // stretching across and sitting at the start.
+          fixedCrossAxisSizeFactor: 1,
           child: FadeTransition(
             opacity: anim,
             child: Padding(

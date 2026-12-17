@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 /// A ring that depletes over [duration], with the remaining seconds in the
@@ -43,19 +44,35 @@ class _FxCircularCountdownState extends State<FxCircularCountdown>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: widget.duration);
+    _controller = AnimationController(vsync: this, duration: _duration);
     _controller
-      ..addStatusListener((status) {
-        if (status == AnimationStatus.completed) widget.onComplete?.call();
-      })
+      ..addStatusListener(_onStatus)
       ..forward();
+  }
+
+  /// A negative duration (a deadline already passed) counts as zero.
+  Duration get _duration =>
+      widget.duration.isNegative ? Duration.zero : widget.duration;
+
+  void _onStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed) return;
+    // A zero duration completes synchronously in initState / didUpdateWidget,
+    // i.e. during build: call back after the frame so it may call setState.
+    final binding = SchedulerBinding.instance;
+    if (binding.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      binding.addPostFrameCallback((_) {
+        if (mounted) widget.onComplete?.call();
+      });
+    } else {
+      widget.onComplete?.call();
+    }
   }
 
   @override
   void didUpdateWidget(covariant FxCircularCountdown oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.duration != widget.duration) {
-      _controller.duration = widget.duration;
+      _controller.duration = _duration;
       _controller.forward(from: _controller.value);
     }
   }
@@ -67,8 +84,7 @@ class _FxCircularCountdownState extends State<FxCircularCountdown>
   }
 
   Duration get _remaining => Duration(
-    milliseconds: (widget.duration.inMilliseconds * (1 - _controller.value))
-        .round(),
+    milliseconds: (_duration.inMilliseconds * (1 - _controller.value)).round(),
   );
 
   @override
@@ -80,6 +96,8 @@ class _FxCircularCountdownState extends State<FxCircularCountdown>
           animation: _controller,
           builder: (context, _) {
             final remaining = _remaining;
+            // Whole seconds left, rounded up: it reads 0 only once time is up.
+            final seconds = (remaining.inMilliseconds / 1000).ceil();
             return Stack(
               alignment: Alignment.center,
               children: [
@@ -96,11 +114,8 @@ class _FxCircularCountdownState extends State<FxCircularCountdown>
                 widget.builder?.call(context, remaining) ??
                     Semantics(
                       liveRegion: true,
-                      label: '${remaining.inSeconds} seconds remaining',
-                      child: Text(
-                        '${remaining.inSeconds}',
-                        style: widget.textStyle,
-                      ),
+                      label: '$seconds seconds remaining',
+                      child: Text('$seconds', style: widget.textStyle),
                     ),
               ],
             );

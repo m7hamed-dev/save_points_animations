@@ -40,8 +40,17 @@ class _FxAuroraState extends State<FxAurora>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: widget.duration)
-      ..repeat();
+    _controller = AnimationController(vsync: this, duration: widget.duration);
+    _loop();
+  }
+
+  // A zero duration has no period to repeat over: hold still instead.
+  void _loop() {
+    if (widget.duration > Duration.zero) {
+      _controller.repeat();
+    } else {
+      _controller.stop();
+    }
   }
 
   @override
@@ -51,7 +60,7 @@ class _FxAuroraState extends State<FxAurora>
       _controller.duration = widget.duration;
       // A running repeat keeps its old period until restarted; a
       // controller stopped for reduced motion stays stopped.
-      if (_controller.isAnimating) _controller.repeat();
+      if (!reduceMotion) _loop();
     }
   }
 
@@ -60,7 +69,7 @@ class _FxAuroraState extends State<FxAurora>
     if (reduce) {
       _controller.stop();
     } else {
-      _controller.repeat();
+      _loop();
     }
   }
 

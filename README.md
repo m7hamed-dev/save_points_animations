@@ -5,7 +5,7 @@
 ### A fluent, extensible animation framework for Flutter — animate **any** widget with chainable extension methods, backed by a single-controller engine.
 
 [![Pub Version](https://img.shields.io/pub/v/save_points_animations?style=flat-square&logo=dart&color=0175C2)](https://pub.dev/packages/save_points_animations)
-[![Flutter](https://img.shields.io/badge/Flutter-3.44+-02569B?style=flat-square&logo=flutter)](https://flutter.dev)
+[![Flutter](https://img.shields.io/badge/Flutter-3.44.2+-02569B?style=flat-square&logo=flutter)](https://flutter.dev)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/m7hamed-dev/save_points_animations/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/m7hamed-dev/save_points_animations/actions/workflows/ci.yml)
 [![Reduced motion](https://img.shields.io/badge/a11y-reduced--motion-brightgreen?style=flat-square)](#-accessibility)
@@ -820,6 +820,12 @@ A full demo lives in [`example/`](example/lib/main.dart):
 
 ```bash
 cd example && flutter run
+```
+
+To measure frame times, run the example's scrolling benchmark in profile mode on a device or desktop (never in debug mode or on a simulator). It prints the UI- and raster-thread times per frame:
+
+```bash
+cd example && flutter drive --profile -d macos --driver=test_driver/integration_test.dart --target=integration_test/perf_test.dart
 ```
 
 ## 🤝 Contributing

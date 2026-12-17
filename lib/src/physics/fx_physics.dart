@@ -93,7 +93,11 @@ abstract final class FxPhysics {
   /// simulation up to 2400 times to find its settle time; since `spring()` is
   /// called from `build()` (potentially every frame on a rebuilding parent),
   /// we memoize by parameters to keep that cost a one-time expense.
-  static final Map<int, FxSpringCurve> _springCache = <int, FxSpringCurve>{};
+  ///
+  /// Keyed by the parameters themselves: a hash alone collides (in the VM
+  /// `(-1.0).hashCode == 0.0.hashCode`), which returned another spring.
+  static final Map<(double, double, double, double), FxSpringCurve>
+  _springCache = <(double, double, double, double), FxSpringCurve>{};
 
   /// A spring curve (see [FxSpringCurve]).
   static FxSpringCurve spring({
@@ -102,9 +106,8 @@ abstract final class FxPhysics {
     double mass = 1,
     double velocity = 0,
   }) {
-    final key = Object.hash(stiffness, damping, mass, velocity);
     return _springCache.putIfAbsent(
-      key,
+      (stiffness, damping, mass, velocity),
       () => FxSpringCurve(
         stiffness: stiffness,
         damping: damping,

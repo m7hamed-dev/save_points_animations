@@ -25,13 +25,18 @@ class FxOdometer extends StatelessWidget {
     final fontSize = textStyle.fontSize ?? 26;
     final height = fontSize * 1.25;
     final width = fontSize * 0.62;
+    final chars = value.toString().split('');
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final ch in value.toString().split(''))
-          if (_isDigit(ch))
+        // Keyed by place value (counted from the right), so when the number
+        // gains or loses a digit each place keeps rolling from its own old
+        // digit instead of inheriting its left neighbour's.
+        for (var i = 0; i < chars.length; i++)
+          if (_isDigit(chars[i]))
             _OdometerDigit(
-              digit: int.parse(ch),
+              key: ValueKey<int>(chars.length - i),
+              digit: int.parse(chars[i]),
               height: height,
               width: width,
               style: textStyle,
@@ -39,7 +44,11 @@ class FxOdometer extends StatelessWidget {
               curve: curve,
             )
           else
-            Text(ch, style: textStyle),
+            Text(
+              chars[i],
+              key: ValueKey<int>(chars.length - i),
+              style: textStyle,
+            ),
       ],
     );
   }
@@ -49,6 +58,7 @@ class FxOdometer extends StatelessWidget {
 
 class _OdometerDigit extends StatelessWidget {
   const _OdometerDigit({
+    super.key,
     required this.digit,
     required this.height,
     required this.width,

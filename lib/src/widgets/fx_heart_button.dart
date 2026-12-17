@@ -52,6 +52,16 @@ class _FxHeartButtonState extends State<FxHeartButton>
   }
 
   @override
+  void didUpdateWidget(covariant FxHeartButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Liked from outside (e.g. a double-tap on the photo): pop too. A tap here
+    // has already started the pop, so don't restart it.
+    if (widget.isLiked && !oldWidget.isLiked && !_controller.isAnimating) {
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();

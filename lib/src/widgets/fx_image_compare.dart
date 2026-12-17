@@ -39,57 +39,84 @@ class _FxImageCompareState extends State<FxImageCompare> {
     setState(() => _pos = (dx / width).clamp(0.0, 1.0));
   }
 
+  // Step for the screen-reader increase / decrease actions.
+  static const double _step = 0.1;
+
+  void _nudge(double delta) {
+    setState(() => _pos = (_pos + delta).clamp(0.0, 1.0));
+  }
+
+  String _percent(double v) => '${(v.clamp(0.0, 1.0) * 100).round()}%';
+
   @override
   Widget build(BuildContext context) {
+    final duration = _dragging
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        return ClipRRect(
-          borderRadius: .circular(widget.borderRadius),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onHorizontalDragStart: (d) {
-              setState(() => _dragging = true);
-              _update(d.localPosition.dx, width);
-            },
-            onHorizontalDragUpdate: (d) => _update(d.localPosition.dx, width),
-            onHorizontalDragEnd: (_) => setState(() => _dragging = false),
-            onTapDown: (d) => _update(d.localPosition.dx, width),
-            child: SizedBox(
-              height: widget.height,
-              width: width,
-              child: Stack(
-                children: [
-                  Positioned.fill(child: widget.before),
-                  Positioned.fill(
-                    child: ClipRect(
-                      clipper: _RevealClipper(_pos),
-                      child: widget.after,
+        // Exposed as a slider: the drag gestures can't be performed by a
+        // screen reader, so it gets increase / decrease actions instead.
+        return Semantics(
+          slider: true,
+          value: _percent(_pos),
+          increasedValue: _percent(_pos + _step),
+          decreasedValue: _percent(_pos - _step),
+          onIncrease: () => _nudge(_step),
+          onDecrease: () => _nudge(-_step),
+          child: ClipRRect(
+            borderRadius: .circular(widget.borderRadius),
+            child: GestureDetector(
+              excludeFromSemantics: true,
+              behavior: HitTestBehavior.opaque,
+              onHorizontalDragStart: (d) {
+                setState(() => _dragging = true);
+                _update(d.localPosition.dx, width);
+              },
+              onHorizontalDragUpdate: (d) => _update(d.localPosition.dx, width),
+              onHorizontalDragEnd: (_) => setState(() => _dragging = false),
+              onTapDown: (d) => _update(d.localPosition.dx, width),
+              child: SizedBox(
+                height: widget.height,
+                width: width,
+                child: Stack(
+                  children: [
+                    Positioned.fill(child: widget.before),
+                    // The reveal edge eases exactly like the divider below, so
+                    // the two stay together after a tap.
+                    Positioned.fill(
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween<double>(end: _pos),
+                        duration: duration,
+                        curve: Curves.easeOut,
+                        child: widget.after,
+                        builder: (context, pos, after) => ClipRect(
+                          clipper: _RevealClipper(pos),
+                          child: after,
+                        ),
+                      ),
                     ),
-                  ),
-                  AnimatedPositioned(
-                    duration: _dragging
-                        ? Duration.zero
-                        : const Duration(milliseconds: 220),
-                    curve: Curves.easeOut,
-                    left: _pos * width - widget.dividerWidth / 2,
-                    top: 0,
-                    bottom: 0,
-                    child: Container(
-                      width: widget.dividerWidth,
-                      color: widget.dividerColor,
+                    AnimatedPositioned(
+                      duration: duration,
+                      curve: Curves.easeOut,
+                      left: _pos * width - widget.dividerWidth / 2,
+                      top: 0,
+                      bottom: 0,
+                      child: Container(
+                        width: widget.dividerWidth,
+                        color: widget.dividerColor,
+                      ),
                     ),
-                  ),
-                  AnimatedPositioned(
-                    duration: _dragging
-                        ? Duration.zero
-                        : const Duration(milliseconds: 220),
-                    curve: Curves.easeOut,
-                    left: _pos * width - 16,
-                    top: widget.height / 2 - 16,
-                    child: _Handle(color: widget.dividerColor),
-                  ),
-                ],
+                    AnimatedPositioned(
+                      duration: duration,
+                      curve: Curves.easeOut,
+                      left: _pos * width - 16,
+                      top: widget.height / 2 - 16,
+                      child: _Handle(color: widget.dividerColor),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -129,10 +156,13 @@ class _Handle extends StatelessWidget {
         boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 6)],
       ),
       // A simple left/right arrow pair, drawn without the Material icon font.
+      // Decorative: the slider semantics above describe the control.
       child: const Center(
-        child: Text(
-          '⟺',
-          style: TextStyle(color: Color(0xFF444444), fontSize: 16, height: 1),
+        child: ExcludeSemantics(
+          child: Text(
+            '⟺',
+            style: TextStyle(color: Color(0xFF444444), fontSize: 16, height: 1),
+          ),
         ),
       ),
     );
